@@ -16,26 +16,35 @@ class DecisionEngine:
         headers_payload: Dict[str, Any],
         tech_payload: Dict[str, Any],
         network_payload: Dict[str, Any],
+        content_payload: Dict[str, Any],
     ) -> Dict[str, Any]:
         header_score = headers_payload.get("total_risk_score", 0)
         tech_score = tech_payload.get("total_risk_score", 0)
         network_score = network_payload.get("total_risk_score", 0)
-        total_score = header_score + tech_score + network_score
+        content_score = content_payload.get("total_risk_score", 0)
+        total_score = header_score + tech_score + network_score + content_score
 
         owasp_top10 = self._merge_unique(
             headers_payload.get("owasp_top10", []),
             self._aggregate_owasp(tech_payload.get("technology_findings", [])),
             network_payload.get("owasp_top10", []),
+            content_payload.get("owasp_top10", []),
         )
 
         mitre_techniques = self._aggregate_mitre(tech_payload.get("technology_findings", []))
 
-        recommendations = self._build_recommendations(headers_payload, tech_payload, network_payload)
+        recommendations = self._build_recommendations(
+            headers_payload,
+            tech_payload,
+            network_payload,
+            content_payload,
+        )
 
         return {
             "header_score": header_score,
             "technology_score": tech_score,
             "network_score": network_score,
+            "content_score": content_score,
             "total_risk_score": total_score,
             "risk_level": self.get_risk_level(total_score),
             "owasp_top10": sorted(owasp_top10),
@@ -45,6 +54,7 @@ class DecisionEngine:
                 "header_payload": headers_payload,
                 "technology_payload": tech_payload,
                 "network_payload": network_payload,
+                "content_payload": content_payload,
                 "summary": {
                     "total_risk_score": total_score,
                     "risk_level": self.get_risk_level(total_score),
@@ -85,6 +95,7 @@ class DecisionEngine:
         headers_payload: Dict[str, Any],
         tech_payload: Dict[str, Any],
         network_payload: Dict[str, Any],
+        content_payload: Dict[str, Any],
     ) -> List[str]:
         recommendations = []
         recommendations.extend(headers_payload.get("recommendations", []))
@@ -94,6 +105,7 @@ class DecisionEngine:
                 recommendations.append(f"{finding.get('name')}: {finding.get('recommendation')}")
 
         recommendations.extend(network_payload.get("recommendations", []))
+        recommendations.extend(content_payload.get("recommendations", []))
 
         return list(dict.fromkeys(recommendations))
 
@@ -121,9 +133,14 @@ def main() -> None:
         "recommendations": ["HSTS header missing. Add Strict-Transport-Security."],
         "owasp_top10": [],
     }
+    content_payload = {
+        "total_risk_score": 10,
+        "recommendations": [".env exposed. Secure environment files."],
+        "owasp_top10": [],
+    }
 
     engine = DecisionEngine()
-    result = engine.evaluate(headers_payload, tech_payload, network_payload)
+    result = engine.evaluate(headers_payload, tech_payload, network_payload, content_payload)
     print(result)
 
 

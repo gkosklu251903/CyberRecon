@@ -50,6 +50,7 @@ def scan(
             "headers": result["headers_report"],
             "technologies": result["technology_report"],
             "network": result["network_report"],
+            "content": result["content_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -132,6 +133,8 @@ def scan(
     decision = result["decision_report"]
     summary_table.add_row("Header Risk", str(decision["header_score"]))
     summary_table.add_row("Technology Risk", str(decision["technology_score"]))
+    summary_table.add_row("Network Risk", str(decision["network_score"]))
+    summary_table.add_row("Content Risk", str(decision.get("content_score", 0)))
     summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
     summary_table.add_row("Risk Level", decision["risk_level"])
     summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
