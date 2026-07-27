@@ -5,19 +5,22 @@ from pathlib import Path
 from typing import Any, Optional
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from core.banner import show_banner
-from core.config_loader import available_profiles, load_config
-from core.logger import set_level
+from core.config_loader import AppConfig, available_profiles, load_config
+from core.logger import console, set_level
 from core.logger import warning as log_warning
+from core.result_collector import ResultCollector
+from core.target_loader import load_targets
+from core.task_manager import TaskManager
+from models.target import Target
+from models.task import TaskStatus
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
 
 app = typer.Typer()
-console = Console()
 
 
 def _write_json(path: Path, payload: Any) -> None:
@@ -40,7 +43,10 @@ def _parse_ports(value: str) -> list[int] | None:
 
 @app.command()
 def scan(
-    target: str,
+    targets: list[str] = typer.Argument(
+        ...,
+        help="One or more targets (hostname/URL), and/or paths to .txt or .csv target list files.",
+    ),
     ports: str = typer.Option(
         "",
         help="Comma-separated list of ports to scan, e.g. 22,80,443.",
@@ -112,6 +118,21 @@ def scan(
         "--no-plugins",
         help="Disable the plugin system for this run.",
     ),
+    task_threads: Optional[int] = typer.Option(
+        None,
+        "--task-threads",
+        help="Parallel targets scanned at once, multi-target mode only (default: from config).",
+    ),
+    task_retries: Optional[int] = typer.Option(
+        None,
+        "--task-retries",
+        help="Retry attempts per failed target, multi-target mode only (default: from config).",
+    ),
+    task_timeout: Optional[float] = typer.Option(
+        None,
+        "--task-timeout",
+        help="Max seconds per target before it's marked failed, multi-target mode only.",
+    ),
 ) -> None:
     show_banner()
 
@@ -128,6 +149,9 @@ def scan(
     _set("scanner", "wordlist", wordlist)
     _set("modules", "ports", ports_scan)
     _set("modules", "content", content_scan)
+    _set("multi_target", "threads", task_threads)
+    _set("multi_target", "retries", task_retries)
+    _set("multi_target", "timeout", task_timeout)
     if no_plugins:
         overrides.setdefault("plugins", {})["enabled"] = False
 
@@ -146,15 +170,38 @@ def scan(
         f"retries={config.scanner.retries}[/dim]"
     )
 
-    scanner = Scanner(config)
-    result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
-    report_payload = build_report(result)
+    target_strings = load_targets(targets)
+    if not target_strings:
+        console.print("[red]No valid targets found.[/red]")
+        raise typer.Exit(code=1)
+    target_objects = [Target(raw=value) for value in target_strings]
 
     resolved_html = config.reports.html if html is None else html
     resolved_pdf = config.reports.pdf if pdf is None else pdf
     resolved_json = config.reports.json if json_report is None else json_report
-
     report_dir.mkdir(parents=True, exist_ok=True)
+
+    if len(target_objects) > 1:
+        _scan_multi_target(
+            target_objects,
+            config=config,
+            parsed_ports=parsed_ports,
+            port_range=port_range or None,
+            report_dir=report_dir,
+            resolved_html=resolved_html,
+            resolved_pdf=resolved_pdf,
+            resolved_json=resolved_json,
+            all_reports=all_reports,
+            output_format=output_format,
+            output_file=output_file,
+        )
+        return
+
+    target = target_objects[0].url
+    scanner = Scanner(config)
+    result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
+    report_payload = build_report(result)
+
     if all_reports or resolved_json:
         json_path = report_dir / f"{_make_report_filename(target)}.json"
         save_json_report(report_payload, json_path)
@@ -299,6 +346,108 @@ def scan(
         console.print("\n[bold]Recommendations[/bold]")
         for recommendation in decision["recommendations"]:
             console.print(f"• {recommendation}")
+
+
+def _scan_multi_target(
+    target_objects: list[Target],
+    *,
+    config: AppConfig,
+    parsed_ports: Optional[list[int]],
+    port_range: Optional[str],
+    report_dir: Path,
+    resolved_html: bool,
+    resolved_pdf: bool,
+    resolved_json: bool,
+    all_reports: bool,
+    output_format: str,
+    output_file: Optional[Path],
+) -> None:
+    console.print(
+        f"[dim]Multi-target: {len(target_objects)} targets | "
+        f"task_threads={config.multi_target.threads} "
+        f"task_retries={config.multi_target.retries} "
+        f"task_timeout={config.multi_target.timeout}s[/dim]"
+    )
+
+    shared_plugin_manager = None
+    if config.plugins.enabled:
+        shared_plugin_manager = PluginManager()
+        shared_plugin_manager.load_plugins()
+
+    def _scan_one(url: str) -> dict[str, Any]:
+        return Scanner(config, plugin_manager=shared_plugin_manager).scan(
+            url, ports=parsed_ports, port_range=port_range
+        )
+
+    manager = TaskManager(
+        scan_fn=_scan_one,
+        threads=config.multi_target.threads,
+        retries=config.multi_target.retries,
+        timeout=config.multi_target.timeout,
+        console=console,
+    )
+    tasks = manager.run(target_objects)
+
+    written_reports = 0
+    for task in tasks:
+        if task.status != TaskStatus.SUCCESS or not task.result:
+            continue
+        report_payload = build_report(task.result)
+        label = task.target.host
+        if all_reports or resolved_json:
+            save_json_report(report_payload, report_dir / f"{label}.json")
+            written_reports += 1
+        if all_reports or resolved_html:
+            save_html_report(report_payload, report_dir / f"{label}.html")
+            written_reports += 1
+        if all_reports or resolved_pdf:
+            save_pdf_report(report_payload, report_dir / f"{label}.pdf")
+            written_reports += 1
+
+    collected = ResultCollector().collect(tasks)
+
+    summary_path = report_dir / "summary.json"
+    _write_json(summary_path, collected)
+    console.print(f"[green]Summary written to {summary_path}[/green]")
+
+    if output_format == "json":
+        if output_file:
+            _write_json(output_file, collected)
+            console.print(f"[green]JSON summary saved to {output_file}[/green]")
+        else:
+            console.print_json(json.dumps(collected, ensure_ascii=False))
+        return
+
+    result_table = Table(title="Multi-Target Results")
+    result_table.add_column("Host")
+    result_table.add_column("Status")
+    result_table.add_column("Risk")
+    result_table.add_column("Attempts")
+    result_table.add_column("Duration (s)")
+    for entry in collected["targets"]:
+        status_style = "green" if entry["status"] == "success" else "red"
+        result_table.add_row(
+            entry["host"],
+            f"[{status_style}]{entry['status']}[/{status_style}]",
+            entry.get("risk", "-"),
+            str(entry["attempts"]),
+            str(entry["duration"]),
+        )
+    console.print(result_table)
+
+    summary = collected["summary"]
+    summary_table = Table(title="Scan Summary")
+    summary_table.add_column("Metric")
+    summary_table.add_column("Value")
+    summary_table.add_row("Targets Scanned", str(summary["targets_scanned"]))
+    summary_table.add_row("Successful", str(summary["successful"]))
+    summary_table.add_row("Failed", str(summary["failed"]))
+    for level, count in summary["risk_counts"].items():
+        summary_table.add_row(level, str(count))
+    console.print(summary_table)
+
+    if written_reports:
+        console.print(f"[green]Per-target reports written to {report_dir.resolve()}[/green]")
 
 
 @app.command()

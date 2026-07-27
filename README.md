@@ -66,6 +66,28 @@ python cyberrecon.py version
 
 Run `python cyberrecon.py scan --help` for the full list of scan options (`--ports`, `--port-range`, `--html`, `--pdf`, `--json-report`, `--all`, `--output-file`, `--profile`, `--threads`, `--timeout`, `--wordlist`, ...).
 
+### Multi-target scanning
+
+`scan` accepts more than one target — literal hosts/URLs, and/or paths to `.txt`/`.csv` target list files (mixed freely):
+
+```bash
+python cyberrecon.py scan targets.txt
+python cyberrecon.py scan example.com testphp.vulnweb.com demo.testfire.net
+python cyberrecon.py scan targets.txt --task-threads 20
+```
+
+`.txt` files take one target per line (`#` for comments). `.csv` files use a `target`/`host`/`url` header column if present, otherwise the first column of every row.
+
+With more than one target, CyberRecon runs each as an independent task in a thread pool, shows a live progress bar, retries failed targets, and enforces a per-target timeout so one hung target can't stall the batch. Per-target reports (if `--html`/`--pdf`/`--json-report`/`--all` are set) are written to `--report-dir` alongside a single `summary.json` aggregating every target's host/status/risk. Task-manager behavior is controlled separately from per-target scan settings:
+
+| Flag              | Config key              | Default | Meaning                                    |
+|-------------------|--------------------------|---------|----------------------------------------------|
+| `--task-threads`  | `multi_target.threads`  | `10`    | Targets scanned in parallel                  |
+| `--task-retries`  | `multi_target.retries`  | `3`     | Retry attempts for a failed target           |
+| `--task-timeout`  | `multi_target.timeout`  | `60`    | Max seconds before a target is marked failed |
+
+(`--threads`/`--timeout`/`--retries` still control concurrency *within* each target's own scan — port probing, content discovery, HTTP retries — same as single-target mode.)
+
 ## Configuration
 
 All scanner settings (threads, timeout, retries, user-agent, wordlist, report formats, plugins, logging) live in [config/config.yaml](config/config.yaml). Resolution order, lowest to highest precedence:

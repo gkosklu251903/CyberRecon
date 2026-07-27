@@ -22,3 +22,10 @@ plugins:
 
 logging:
   level: INFO
+
+# Task-manager settings for scanning multiple targets in parallel.
+# Distinct from scanner.threads/retries above, which apply within one target's scan.
+multi_target:
+  threads: 10
+  retries: 3
+  timeout: 60

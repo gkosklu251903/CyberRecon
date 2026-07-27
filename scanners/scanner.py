@@ -22,7 +22,11 @@ EMPTY_PORT_REPORT = {
 
 
 class Scanner:
-    def __init__(self, config: Optional[AppConfig] = None) -> None:
+    def __init__(
+        self,
+        config: Optional[AppConfig] = None,
+        plugin_manager: Optional[PluginManager] = None,
+    ) -> None:
         self.config = config or load_config()
 
         self.client = HTTPClient(
@@ -41,8 +45,8 @@ class Scanner:
         self.port_scanner = PortScanner(threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
 
-        self.plugin_manager: Optional[PluginManager] = None
-        if self.config.plugins.enabled:
+        self.plugin_manager: Optional[PluginManager] = plugin_manager
+        if self.plugin_manager is None and self.config.plugins.enabled:
             self.plugin_manager = PluginManager()
             self.plugin_manager.load_plugins()
 

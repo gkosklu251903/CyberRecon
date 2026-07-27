@@ -17,6 +17,10 @@ DEFAULT_RETRIES = 1
 DEFAULT_USER_AGENT = "CyberRecon/3.0"
 LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR"}
 
+DEFAULT_TASK_THREADS = 10
+DEFAULT_TASK_RETRIES = 3
+DEFAULT_TASK_TIMEOUT = 60.0
+
 ENV_MAP = {
     "CYBERRECON_THREADS": ("scanner", "threads"),
     "CYBERRECON_TIMEOUT": ("scanner", "timeout"),
@@ -57,12 +61,26 @@ class LoggingSettings:
 
 
 @dataclass
+class MultiTargetSettings:
+    """Task-manager settings for scanning several targets in parallel.
+
+    Distinct from ScannerSettings.threads/retries, which control concurrency
+    *within* a single target's scan (port probing, content discovery).
+    """
+
+    threads: int = DEFAULT_TASK_THREADS
+    retries: int = DEFAULT_TASK_RETRIES
+    timeout: float = DEFAULT_TASK_TIMEOUT
+
+
+@dataclass
 class AppConfig:
     scanner: ScannerSettings = field(default_factory=ScannerSettings)
     modules: ModulesSettings = field(default_factory=ModulesSettings)
     reports: ReportsSettings = field(default_factory=ReportsSettings)
     plugins: PluginsSettings = field(default_factory=PluginsSettings)
     logging: LoggingSettings = field(default_factory=LoggingSettings)
+    multi_target: MultiTargetSettings = field(default_factory=MultiTargetSettings)
     profile: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
 
@@ -204,12 +222,47 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         ).upper(),
     )
 
+    multi_target_raw = raw.get("multi_target") or {}
+    multi_target = MultiTargetSettings(
+        threads=_coerce(
+            multi_target_raw,
+            "threads",
+            int,
+            DEFAULT_TASK_THREADS,
+            warnings,
+            "multi_target.threads",
+            minimum=1,
+            maximum=200,
+        ),
+        retries=_coerce(
+            multi_target_raw,
+            "retries",
+            int,
+            DEFAULT_TASK_RETRIES,
+            warnings,
+            "multi_target.retries",
+            minimum=0,
+            maximum=10,
+        ),
+        timeout=_coerce(
+            multi_target_raw,
+            "timeout",
+            float,
+            DEFAULT_TASK_TIMEOUT,
+            warnings,
+            "multi_target.timeout",
+            minimum=1,
+            maximum=3600,
+        ),
+    )
+
     return AppConfig(
         scanner=scanner,
         modules=modules,
         reports=reports,
         plugins=plugins,
         logging=logging_settings,
+        multi_target=multi_target,
         profile=profile,
         warnings=warnings,
     )
