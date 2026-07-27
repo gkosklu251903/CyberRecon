@@ -1,0 +1,4 @@
+plugins:
+  jwt: true
+  api: false
+  wordpress: true

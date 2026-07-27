@@ -3,6 +3,8 @@ from typing import Any, Dict
 from analyzers.headers_analyzer import HeadersAnalyzer
 from analyzers.tech_detector import TechDetector
 from decision_engine.engine import DecisionEngine
+from plugins.context import PluginContext
+from plugins.manager import PluginManager
 from scanners.content_discovery import ContentDiscovery
 from scanners.http_client import HTTPClient
 from scanners.network_discovery import NetworkDiscovery
@@ -19,6 +21,8 @@ class Scanner:
         self.content_discovery = ContentDiscovery()
         self.port_scanner = PortScanner()
         self.decision_engine = DecisionEngine()
+        self.plugin_manager = PluginManager()
+        self.plugin_manager.load_plugins()
 
     def scan(self, target: str, ports: None | list[int] = None, port_range: None | str = None) -> Dict[str, Any]:
         response, elapsed = self.client.get(target)
@@ -38,6 +42,15 @@ class Scanner:
             port_report,
         )
 
+        plugin_context = PluginContext(
+            target=target,
+            http=response,
+            headers=dict(response.headers),
+            ports=ports or [],
+            findings=decision_report.get("recommendations", []),
+        )
+        plugin_results = self.plugin_manager.run_plugins(plugin_context)
+
         return {
             "target": target,
             "url": response.url,
@@ -54,6 +67,7 @@ class Scanner:
             "content_report": content_report,
             "port_report": port_report,
             "decision_report": decision_report,
+            "plugin_results": plugin_results,
         }
 
 

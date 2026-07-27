@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from core.banner import show_banner
+from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
 
@@ -237,6 +238,43 @@ def scan(
 def version() -> None:
     show_banner()
     console.print("[green]CyberRecon 3.0.0-alpha[/green]")
+
+
+@app.command("plugins")
+def list_plugins() -> None:
+    show_banner()
+    manager = PluginManager()
+    manager.load_plugins()
+    for plugin in manager.list_plugins():
+        status = "enabled" if plugin["enabled"] else "disabled"
+        console.print(f"{plugin['name']} ({plugin['version']}) - {status}")
+
+
+@app.command("plugin")
+def plugin_commands(action: str, name: str | None = None) -> None:
+    show_banner()
+    manager = PluginManager()
+    manager.load_plugins()
+    if action == "list":
+        for plugin in manager.list_plugins():
+            status = "enabled" if plugin["enabled"] else "disabled"
+            console.print(f"{plugin['name']} ({plugin['version']}) - {status}")
+        return
+    if not name:
+        console.print("[red]Plugin name is required.[/red]")
+        return
+    if action == "enable":
+        if manager.enable_plugin(name):
+            console.print(f"[green]Enabled plugin {name}[/green]")
+        else:
+            console.print(f"[red]Plugin not found: {name}[/red]")
+    elif action == "disable":
+        if manager.disable_plugin(name):
+            console.print(f"[yellow]Disabled plugin {name}[/yellow]")
+        else:
+            console.print(f"[red]Plugin not found: {name}[/red]")
+    else:
+        console.print("[red]Use enable, disable, or list.[/red]")
 
 
 def _make_report_filename(target: str) -> str:
