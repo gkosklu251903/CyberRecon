@@ -1,5 +1,7 @@
 # CyberRecon
 
+[![CI](https://github.com/gkosklu251903/CyberRecon/actions/workflows/ci.yml/badge.svg)](https://github.com/gkosklu251903/CyberRecon/actions/workflows/ci.yml)
+
 AI Assisted Security Recon Framework.
 
 CyberRecon performs HTTP/security header analysis, technology detection, network/DNS/SSL discovery, content discovery, and port/service scanning against a target, then scores the findings and generates HTML/PDF/JSON reports.
@@ -64,8 +66,20 @@ python cyberrecon.py version
 
 Run `python cyberrecon.py scan --help` for the full list of scan options (`--ports`, `--port-range`, `--html`, `--pdf`, `--json-report`, `--all`, `--output-file`, ...).
 
-## Tests
+## Development
+
+Install dev tooling (tests, lint, security scanners):
 
 ```bash
-pytest
+pip install -r requirements-dev.txt
 ```
+
+```bash
+pytest --cov --cov-report=term-missing   # tests + coverage
+ruff check .                             # lint
+black --check .                          # format check
+bandit -r . -x ./.venv,./tests -ll       # static security analysis
+pip-audit -r requirements.txt            # dependency vulnerability scan
+```
+
+Every push and pull request runs these checks automatically via [GitHub Actions](.github/workflows/ci.yml).

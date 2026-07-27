@@ -1,6 +1,3 @@
-from typing import Dict
-
-
 class Scoring:
     @staticmethod
     def severity_to_score(severity: str) -> int:

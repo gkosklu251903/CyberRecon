@@ -140,7 +140,6 @@ def scan(
 
     console.print(table)
 
-    header_missing = result["headers_report"]["missing"]
     header_table = Table(title="Security Headers")
     header_table.add_column("Header")
     header_table.add_column("Status")

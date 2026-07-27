@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -48,7 +48,10 @@ class HeadersAnalyzer:
             "severity": "High",
             "risk_when_missing": 10,
             "recommendation": "Add a strong Content-Security-Policy header to reduce XSS and script injection risks.",
-            "owasp_top10": ["A05:2021-Security Misconfiguration", "A07:2021-Identification and Authentication Failures"],
+            "owasp_top10": [
+                "A05:2021-Security Misconfiguration",
+                "A07:2021-Identification and Authentication Failures",
+            ],
             "validator": "_validate_csp",
             "weak_risk": 5,
             "weak_comment": "Use a restrictive CSP that includes default-src and avoids unsafe-inline/unsafe-eval.",
@@ -224,7 +227,11 @@ class HeadersAnalyzer:
         if not value:
             return False, "HSTS header değeri eksik veya boş."
         try:
-            directives = {segment.strip().split("=", 1)[0].lower(): segment.split("=", 1)[1] for segment in value.split(";") if "=" in segment}
+            directives = {
+                segment.strip().split("=", 1)[0].lower(): segment.split("=", 1)[1]
+                for segment in value.split(";")
+                if "=" in segment
+            }
             max_age = int(directives.get("max-age", "0"))
         except ValueError:
             return False, "HSTS max-age değeri sayısal olmalıdır."

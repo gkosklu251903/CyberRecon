@@ -45,13 +45,18 @@ class PluginManager:
             except Exception as exc:  # pragma: no cover - defensive path
                 error(f"Plugin Error: {plugin.name} -> {exc}")
                 results.append({"name": plugin.name, "status": "error", "output": str(exc)})
-                results.append({"name": plugin.name, "status": "skipped", "output": "Plugin skipped after error"})
+                results.append(
+                    {"name": plugin.name, "status": "skipped", "output": "Plugin skipped after error"}
+                )
         if not results:
             results.append({"name": "No plugins", "status": "skipped", "output": "No plugins discovered"})
         return results
 
     def list_plugins(self) -> List[Dict[str, Any]]:
-        return [{"name": plugin.name, "version": plugin.version, "enabled": getattr(plugin, "enabled", True)} for plugin in self.plugins]
+        return [
+            {"name": plugin.name, "version": plugin.version, "enabled": getattr(plugin, "enabled", True)}
+            for plugin in self.plugins
+        ]
 
     def _plugin_slug(self, plugin: Plugin) -> str:
         return plugin.name.lower().replace(" ", "_")

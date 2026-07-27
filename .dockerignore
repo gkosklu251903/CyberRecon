@@ -17,6 +17,11 @@ tests
 
 output
 
+requirements-dev.txt
+coverage.xml
+.coverage
+htmlcov
+
 .vscode
 .idea
 *.swp

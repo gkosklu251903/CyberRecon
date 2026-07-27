@@ -14,4 +14,3 @@ class Plugin(ABC):
     @abstractmethod
     def run(self, context: Any) -> Any:
         """Execute the plugin against a scan context."""
-

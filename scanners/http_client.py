@@ -1,4 +1,5 @@
 import time
+
 import requests
 
 from core.constants import DEFAULT_TIMEOUT
@@ -17,12 +18,7 @@ class HTTPClient:
 
         start = time.perf_counter()
 
-        response = requests.get(
-            url,
-            timeout=self.timeout,
-            allow_redirects=True,
-            verify=True
-        )
+        response = requests.get(url, timeout=self.timeout, allow_redirects=True, verify=True)
 
         elapsed = time.perf_counter() - start
 

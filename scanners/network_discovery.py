@@ -1,5 +1,4 @@
 import datetime
-import ipaddress
 import socket
 import ssl
 import urllib.parse
@@ -34,7 +33,9 @@ class NetworkDiscovery:
         cdn_providers = self.detect_cdn(dns_records)
         asset_graph = self.build_asset_graph(domain, ip_addresses, dns_records, ssl_info, cdn_providers)
 
-        network_recommendations = self._build_recommendations(ssl_info, dns_records, redirect_chain, hsts_present)
+        network_recommendations = self._build_recommendations(
+            ssl_info, dns_records, redirect_chain, hsts_present
+        )
         network_risk = self._estimate_risk(ssl_info, dns_records, redirect_chain, hsts_present)
 
         return {
@@ -110,7 +111,12 @@ class NetworkDiscovery:
                         records[record_type].append(decoded)
                     else:
                         records[record_type].append(str(answer).rstrip("."))
-            except (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN, dns.resolver.NoNameservers, dns.exception.Timeout):
+            except (
+                dns.resolver.NoAnswer,
+                dns.resolver.NXDOMAIN,
+                dns.resolver.NoNameservers,
+                dns.exception.Timeout,
+            ):
                 continue
         return records
 
@@ -183,7 +189,9 @@ class NetworkDiscovery:
 
     def detect_cdn(self, dns_records: Dict[str, List[str]]) -> List[str]:
         cdns = set()
-        record_candidates = dns_records.get("NS", []) + dns_records.get("CNAME", []) + dns_records.get("A", [])
+        record_candidates = (
+            dns_records.get("NS", []) + dns_records.get("CNAME", []) + dns_records.get("A", [])
+        )
         for name in record_candidates:
             normalized = name.lower()
             for provider, patterns in self.CDN_PATTERNS.items():
@@ -237,7 +245,11 @@ class NetworkDiscovery:
 
         if redirect_chain:
             first = redirect_chain[0]
-            if first["status_code"] == 301 and "/https" not in first["url"].lower() and ssl_info.get("present"):
+            if (
+                first["status_code"] == 301
+                and "/https" not in first["url"].lower()
+                and ssl_info.get("present")
+            ):
                 score += 2
 
         if dns_records.get("TXT"):

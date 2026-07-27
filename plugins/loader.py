@@ -28,7 +28,15 @@ class PluginLoader:
         for path in sorted(base_dir.rglob("*.py")):
             if path.name.startswith("_"):
                 continue
-            if path.name in {"__init__.py", "base.py", "loader.py", "manager.py", "registry.py", "config.py", "context.py"}:
+            if path.name in {
+                "__init__.py",
+                "base.py",
+                "loader.py",
+                "manager.py",
+                "registry.py",
+                "config.py",
+                "context.py",
+            }:
                 continue
             if path.stem in {"__init__", "base", "loader", "manager", "registry", "config", "context"}:
                 continue

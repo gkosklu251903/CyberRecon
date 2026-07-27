@@ -1,12 +1,10 @@
 import sys
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from plugins.manager import PluginManager
 from plugins.examples.sample_plugin import ServerHeaderAnalyzerPlugin
+from plugins.manager import PluginManager
 
 
 def test_plugin_manager_loads_builtin_plugins():

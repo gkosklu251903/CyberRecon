@@ -3,7 +3,7 @@ from typing import Any, Dict, List
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
@@ -81,12 +81,14 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
     if findings:
         table_data = [["Title", "Severity", "Risk Score", "Category"]]
         for finding in findings[:20]:
-            table_data.append([
-                finding.get("title", "-"),
-                finding.get("severity", "-"),
-                _text_or_dash(finding.get("risk_score")),
-                finding.get("category", "-"),
-            ])
+            table_data.append(
+                [
+                    finding.get("title", "-"),
+                    finding.get("severity", "-"),
+                    _text_or_dash(finding.get("risk_score")),
+                    finding.get("category", "-"),
+                ]
+            )
         findings_table = Table(table_data, colWidths=[180, 80, 80, 160])
         findings_table.setStyle(
             TableStyle(

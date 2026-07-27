@@ -14,7 +14,9 @@ class RecommendationEngine:
         "SMB": "SMB Enumerator",
     }
 
-    def build_next_steps(self, service_findings: List[Dict[str, Any]], technologies: List[Dict[str, Any]]) -> List[str]:
+    def build_next_steps(
+        self, service_findings: List[Dict[str, Any]], technologies: List[Dict[str, Any]]
+    ) -> List[str]:
         recommendations: List[str] = []
 
         for service in service_findings:

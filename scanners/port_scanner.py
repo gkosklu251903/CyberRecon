@@ -1,7 +1,7 @@
 import concurrent.futures
 import socket
 import urllib.parse
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, List, Optional
 
 from core.constants import DEFAULT_THREADS
 from scanners.banner_grabber import BannerGrabber
@@ -28,9 +28,7 @@ class PortScanner:
         port_results: List[Dict[str, Any]] = []
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=self.threads) as executor:
-            futures = {
-                executor.submit(self._scan_port, host, port): port for port in scan_ports
-            }
+            futures = {executor.submit(self._scan_port, host, port): port for port in scan_ports}
             for future in concurrent.futures.as_completed(futures):
                 port_results.append(future.result())
 
@@ -82,7 +80,7 @@ class PortScanner:
         banner: Optional[str] = None
 
         try:
-            with socket.create_connection((host, port), timeout=self.timeout) as sock:
+            with socket.create_connection((host, port), timeout=self.timeout):
                 status = "OPEN"
                 banner = self.banner_grabber.grab_banner(host, port)
         except socket.timeout:

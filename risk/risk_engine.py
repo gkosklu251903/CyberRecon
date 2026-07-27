@@ -99,6 +99,7 @@ class RiskEngine:
             "owasp": risk["owasp_top10"],
             "mitre": risk["mitre_techniques"],
             "asset_summary": asset_summary,
+            "intelligence": intelligence,
         }
 
     def to_json_model(self, report: Dict[str, Any]) -> Dict[str, Any]:

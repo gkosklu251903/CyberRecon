@@ -1,6 +1,6 @@
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
-import re
 
 
 @dataclass
@@ -87,7 +87,10 @@ class TechDetector:
             "description": "WordPress CMS kullanımı tespit edildi.",
             "recommendation": "Keep WordPress core, temalar ve eklentiler güncel tutun.",
             "risk_score": 6,
-            "owasp_top10": ["A05:2021-Security Misconfiguration", "A06:2021-Vulnerable and Outdated Components"],
+            "owasp_top10": [
+                "A05:2021-Security Misconfiguration",
+                "A06:2021-Vulnerable and Outdated Components",
+            ],
             "mitre_techniques": ["T1190"],
         },
         {
@@ -173,7 +176,9 @@ class TechDetector:
         for header_name, header_value in headers.items():
             sources.append({"type": "header", "name": header_name, "value": header_value})
 
-        for match in re.finditer(r"<meta[^>]+name=[\"']?generator[\"']?[^>]*content=[\"']?([^\"'>]+)[\"']?", html, re.IGNORECASE):
+        for match in re.finditer(
+            r"<meta[^>]+name=[\"']?generator[\"']?[^>]*content=[\"']?([^\"'>]+)[\"']?", html, re.IGNORECASE
+        ):
             sources.append({"type": "meta", "name": "generator", "value": match.group(1)})
 
         for script in re.finditer(r"<script[^>]+src=[\"']?([^\"'>]+)[\"']?", html, re.IGNORECASE):
@@ -184,10 +189,14 @@ class TechDetector:
 
         return sources
 
-    def _match_technology(self, entry: Dict[str, Any], headers: Dict[str, str], sources: List[Dict[str, str]]) -> Optional[Dict[str, str]]:
+    def _match_technology(
+        self, entry: Dict[str, Any], headers: Dict[str, str], sources: List[Dict[str, str]]
+    ) -> Optional[Dict[str, str]]:
         for header_name in entry["headers"]:
             header_value = headers.get(header_name.lower())
-            if header_value and any(re.search(pattern, header_value, re.IGNORECASE) for pattern in entry["patterns"]):
+            if header_value and any(
+                re.search(pattern, header_value, re.IGNORECASE) for pattern in entry["patterns"]
+            ):
                 version = self._extract_version(header_value)
                 return {"source": f"header:{header_name}", "version": version}
 

@@ -57,11 +57,14 @@ class DecisionEngine:
 
         risk_summary = self.risk_engine.score_findings(findings)
         intelligence = self.risk_engine.build_intelligence(findings)
-        asset_summary = self.risk_engine.build_asset_summary(target, {
-            "network_report": network_payload,
-            "port_report": service_payload or {},
-            "technology_report": tech_payload,
-        })
+        asset_summary = self.risk_engine.build_asset_summary(
+            target,
+            {
+                "network_report": network_payload,
+                "port_report": service_payload or {},
+                "technology_report": tech_payload,
+            },
+        )
 
         recommendations = self._build_recommendations(
             headers_payload,
@@ -148,7 +151,11 @@ class DecisionEngine:
                         title=f"Port {finding['port']} {finding.get('service', 'Unknown')}",
                         description=finding.get("banner", ""),
                         severity=finding.get("risk_level", "Medium"),
-                        risk_score=15 if finding.get("risk_level") == "High" else 8 if finding.get("risk_level") == "Medium" else 4,
+                        risk_score=(
+                            15
+                            if finding.get("risk_level") == "High"
+                            else 8 if finding.get("risk_level") == "Medium" else 4
+                        ),
                         owasp_top10=self.mappings.get_owasp_for_service(finding.get("service", "")),
                         mitre_techniques=self.mappings.get_mitre_for_service(finding.get("service", "")),
                         recommendation=f"Inspect {finding.get('service', 'service')} on port {finding['port']}",
@@ -158,7 +165,9 @@ class DecisionEngine:
                     )
                 )
 
-        for path_finding in content_payload.get("decision_payload", {}).get("content_findings", {}).get("paths", []):
+        for path_finding in (
+            content_payload.get("decision_payload", {}).get("content_findings", {}).get("paths", [])
+        ):
             severity = "High" if path_finding.get("path") in {"/.git/", "/.env"} else "Medium"
             score = 30 if path_finding.get("path") in {"/.git/", "/.env"} else 10
             findings.append(
@@ -215,7 +224,9 @@ class DecisionEngine:
         recommendations.extend(content_payload.get("recommendations", []))
         if service_payload:
             recommendations.extend(service_payload.get("recommendations", []))
-            recommendations.extend(self.service_rules.build_recommendations(service_payload.get("service_findings", [])))
+            recommendations.extend(
+                self.service_rules.build_recommendations(service_payload.get("service_findings", []))
+            )
 
         return list(dict.fromkeys(recommendations))
 

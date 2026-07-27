@@ -1,9 +1,8 @@
 import concurrent.futures
-import re
-import xml.etree.ElementTree as ET
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from urllib.parse import urljoin, urlparse
+
+import defusedxml.ElementTree as ET
 
 from scanners.http_client import HTTPClient
 
@@ -78,9 +77,13 @@ class ContentDiscovery:
         content_paths = self._build_path_list(robots_report, sitemap_report)
         content_report = self._scan_paths(base_url, content_paths)
         framework_report = self._detect_frameworks(content_report, robots_report)
-        recommendations = self._build_recommendations(robots_report, sitemap_report, content_report, framework_report)
+        recommendations = self._build_recommendations(
+            robots_report, sitemap_report, content_report, framework_report
+        )
         risk_score = self._estimate_risk(robots_report, sitemap_report, content_report, framework_report)
-        asset_graph = self._build_asset_graph(target, robots_report, sitemap_report, content_report, framework_report)
+        asset_graph = self._build_asset_graph(
+            target, robots_report, sitemap_report, content_report, framework_report
+        )
 
         return {
             "base_url": base_url,
@@ -183,7 +186,12 @@ class ContentDiscovery:
         return any(path in url.lower() for path in ["/api", "/swagger", "/openapi"])
 
     def _build_path_list(self, robots_report: Dict[str, Any], sitemap_report: Dict[str, Any]) -> List[str]:
-        paths = set(self.INTERESTING_PATHS + self.DEFAULT_PAGES + self.API_PATHS + [f"{entry}/" for entry in self.DIRECTORY_WORDLIST])
+        paths = set(
+            self.INTERESTING_PATHS
+            + self.DEFAULT_PAGES
+            + self.API_PATHS
+            + [f"{entry}/" for entry in self.DIRECTORY_WORDLIST]
+        )
         if robots_report["found"]:
             paths.update([path for path in robots_report["disallow"] if path])
             paths.update([path for path in robots_report["allow"] if path])
@@ -224,7 +232,9 @@ class ContentDiscovery:
                 results.append(future.result())
         return sorted(results, key=lambda item: item["path"])
 
-    def _detect_frameworks(self, path_report: List[Dict[str, Any]], robots_report: Dict[str, Any]) -> List[str]:
+    def _detect_frameworks(
+        self, path_report: List[Dict[str, Any]], robots_report: Dict[str, Any]
+    ) -> List[str]:
         findings: List[str] = []
         found_paths = {item["path"] for item in path_report if item["status_code"] == 200}
         if robots_report["found"]:
@@ -251,7 +261,10 @@ class ContentDiscovery:
                 score += 30
             if item["path"] == "/.env" and item["status_code"] == 200:
                 score += 30
-            if item["path"] in {"/config.php", "/config.php.bak", "/config.old"} and item["status_code"] == 200:
+            if (
+                item["path"] in {"/config.php", "/config.php.bak", "/config.old"}
+                and item["status_code"] == 200
+            ):
                 score += 15
             if item["status_code"] in {200, 301, 302, 401, 403, 500}:
                 score += 1
@@ -272,7 +285,9 @@ class ContentDiscovery:
     ) -> List[str]:
         recommendations: List[str] = []
         if robots_report["found"] and robots_report["disallow"]:
-            recommendations.append(f"{len(robots_report['disallow'])} adet gizli dizin bulundu. Directory Scanner öneriliyor.")
+            recommendations.append(
+                f"{len(robots_report['disallow'])} adet gizli dizin bulundu. Directory Scanner öneriliyor."
+            )
         if sitemap_report["found"]:
             recommendations.append("Sitemap bulundu. Sitemap içindeki URL'leri inceleyin.")
         if any(item["path"] == "/.git/" and item["status_code"] == 200 for item in path_report):

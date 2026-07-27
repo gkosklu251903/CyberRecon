@@ -1,7 +1,4 @@
-from core.constants import (
-    DEFAULT_THREADS,
-    DEFAULT_TIMEOUT
-)
+from core.constants import DEFAULT_THREADS, DEFAULT_TIMEOUT
 
 
 class Config:

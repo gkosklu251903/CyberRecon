@@ -24,7 +24,9 @@ class Scanner:
         self.plugin_manager = PluginManager()
         self.plugin_manager.load_plugins()
 
-    def scan(self, target: str, ports: None | list[int] = None, port_range: None | str = None) -> Dict[str, Any]:
+    def scan(
+        self, target: str, ports: None | list[int] = None, port_range: None | str = None
+    ) -> Dict[str, Any]:
         response, elapsed = self.client.get(target)
         parser = HTMLParser(response.text)
         raw_headers = dict(response.headers)
