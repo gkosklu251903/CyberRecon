@@ -7,6 +7,7 @@ from scanners.content_discovery import ContentDiscovery
 from scanners.http_client import HTTPClient
 from scanners.network_discovery import NetworkDiscovery
 from scanners.parser import HTMLParser
+from scanners.port_scanner import PortScanner
 
 
 class Scanner:
@@ -16,9 +17,10 @@ class Scanner:
         self.tech_detector = TechDetector()
         self.network_discovery = NetworkDiscovery()
         self.content_discovery = ContentDiscovery()
+        self.port_scanner = PortScanner()
         self.decision_engine = DecisionEngine()
 
-    def scan(self, target: str) -> Dict[str, Any]:
+    def scan(self, target: str, ports: None | list[int] = None, port_range: None | str = None) -> Dict[str, Any]:
         response, elapsed = self.client.get(target)
         parser = HTMLParser(response.text)
         raw_headers = dict(response.headers)
@@ -26,11 +28,13 @@ class Scanner:
         technology_report = self.tech_detector.analyze(raw_headers, response.text)
         network_report = self.network_discovery.discover(target, response)
         content_report = self.content_discovery.discover(target, response)
+        port_report = self.port_scanner.scan(target, ports=ports, port_range=port_range)
         decision_report = self.decision_engine.evaluate(
             header_report,
             technology_report,
             network_report,
             content_report,
+            port_report,
         )
 
         return {
@@ -47,6 +51,7 @@ class Scanner:
             "technology_report": technology_report,
             "network_report": network_report,
             "content_report": content_report,
+            "port_report": port_report,
             "decision_report": decision_report,
         }
 

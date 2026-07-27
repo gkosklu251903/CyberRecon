@@ -1,5 +1,7 @@
 from typing import Any, Dict, List, Set
 
+from decision_engine.service_rules import ServiceDecisionRules
+
 
 class DecisionEngine:
     """Tarama ve analiz sonuçlarını karar önerilerine dönüştürür."""
@@ -17,12 +19,14 @@ class DecisionEngine:
         tech_payload: Dict[str, Any],
         network_payload: Dict[str, Any],
         content_payload: Dict[str, Any],
+        service_payload: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
         header_score = headers_payload.get("total_risk_score", 0)
         tech_score = tech_payload.get("total_risk_score", 0)
         network_score = network_payload.get("total_risk_score", 0)
         content_score = content_payload.get("total_risk_score", 0)
-        total_score = header_score + tech_score + network_score + content_score
+        service_score = service_payload.get("total_risk_score", 0) if service_payload else 0
+        total_score = header_score + tech_score + network_score + content_score + service_score
 
         owasp_top10 = self._merge_unique(
             headers_payload.get("owasp_top10", []),
@@ -38,6 +42,7 @@ class DecisionEngine:
             tech_payload,
             network_payload,
             content_payload,
+            service_payload,
         )
 
         return {
@@ -45,6 +50,7 @@ class DecisionEngine:
             "technology_score": tech_score,
             "network_score": network_score,
             "content_score": content_score,
+            "service_score": service_score,
             "total_risk_score": total_score,
             "risk_level": self.get_risk_level(total_score),
             "owasp_top10": sorted(owasp_top10),
@@ -55,6 +61,7 @@ class DecisionEngine:
                 "technology_payload": tech_payload,
                 "network_payload": network_payload,
                 "content_payload": content_payload,
+                "service_payload": service_payload,
                 "summary": {
                     "total_risk_score": total_score,
                     "risk_level": self.get_risk_level(total_score),
@@ -96,6 +103,7 @@ class DecisionEngine:
         tech_payload: Dict[str, Any],
         network_payload: Dict[str, Any],
         content_payload: Dict[str, Any],
+        service_payload: Dict[str, Any] | None = None,
     ) -> List[str]:
         recommendations = []
         recommendations.extend(headers_payload.get("recommendations", []))
@@ -106,6 +114,9 @@ class DecisionEngine:
 
         recommendations.extend(network_payload.get("recommendations", []))
         recommendations.extend(content_payload.get("recommendations", []))
+        if service_payload:
+            recommendations.extend(service_payload.get("recommendations", []))
+            recommendations.extend(self.service_rules.build_recommendations(service_payload.get("service_findings", [])))
 
         return list(dict.fromkeys(recommendations))
 

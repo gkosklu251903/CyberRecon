@@ -18,9 +18,32 @@ def _write_json(path: Path, payload: Any) -> None:
         json.dump(payload, handle, indent=2, ensure_ascii=False)
 
 
+def _parse_ports(value: str) -> list[int] | None:
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    ports: list[int] = []
+    for item in items:
+        try:
+            port = int(item)
+            if 1 <= port <= 65535:
+                ports.append(port)
+        except ValueError:
+            continue
+    return sorted(set(ports)) if ports else None
+
+
 @app.command()
 def scan(
     target: str,
+    ports: str = typer.Option(
+        "",
+        help="Comma-separated list of ports to scan, e.g. 22,80,443.",
+        show_default=True,
+    ),
+    port_range: str = typer.Option(
+        "",
+        help="Port range to scan, e.g. 1-100.",
+        show_default=True,
+    ),
     output_format: str = typer.Option(
         "table",
         help="Output format: table or json",
@@ -34,7 +57,7 @@ def scan(
     show_banner()
 
     scanner = Scanner()
-    result = scanner.scan(target)
+    result = scanner.scan(target, ports=_parse_ports(ports), port_range=port_range or None)
 
     if output_format == "json":
         payload = {
@@ -51,6 +74,7 @@ def scan(
             "technologies": result["technology_report"],
             "network": result["network_report"],
             "content": result["content_report"],
+            "ports": result["port_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -135,11 +159,30 @@ def scan(
     summary_table.add_row("Technology Risk", str(decision["technology_score"]))
     summary_table.add_row("Network Risk", str(decision["network_score"]))
     summary_table.add_row("Content Risk", str(decision.get("content_score", 0)))
+    summary_table.add_row("Service Risk", str(decision.get("service_score", 0)))
     summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
     summary_table.add_row("Risk Level", decision["risk_level"])
     summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
     summary_table.add_row("MITRE Techniques", ", ".join(decision["mitre_techniques"]))
     console.print(summary_table)
+
+    if result["port_report"]["ports"]:
+        port_table = Table(title="Port Scan")
+        port_table.add_column("Port")
+        port_table.add_column("Status")
+        port_table.add_column("Service")
+        port_table.add_column("Version")
+        port_table.add_column("Risk")
+        for port_entry in result["port_report"]["ports"]:
+            service = port_entry["service_info"]
+            port_table.add_row(
+                str(port_entry["port"]),
+                port_entry["status"],
+                service.get("service", "Unknown"),
+                service.get("version") or "-",
+                service.get("risk_level", "Unknown"),
+            )
+        console.print(port_table)
 
     if decision["recommendations"]:
         console.print("\n[bold]Recommendations[/bold]")
