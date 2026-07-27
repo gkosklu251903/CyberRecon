@@ -1,4 +1,6 @@
 import json
+import re
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from core.banner import show_banner
+from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
 
 app = typer.Typer()
@@ -49,15 +52,52 @@ def scan(
         help="Output format: table or json",
         show_default=True,
     ),
+    report_dir: Path = typer.Option(
+        Path("output"),
+        help="Directory to save generated reports.",
+        show_default=True,
+    ),
+    html: bool = typer.Option(
+        False,
+        help="Generate an HTML report.",
+    ),
+    pdf: bool = typer.Option(
+        False,
+        help="Generate a PDF report.",
+    ),
+    json_report: bool = typer.Option(
+        False,
+        help="Generate a JSON report.",
+    ),
+    all_reports: bool = typer.Option(
+        False,
+        "--all",
+        help="Generate HTML, PDF, and JSON reports.",
+    ),
     output_file: Path = typer.Option(
         None,
-        help="Optional output file path for JSON output.",
+        help="Optional output file path for direct JSON output.",
     ),
 ) -> None:
     show_banner()
 
     scanner = Scanner()
     result = scanner.scan(target, ports=_parse_ports(ports), port_range=port_range or None)
+    report_payload = build_report(result)
+
+    report_dir.mkdir(parents=True, exist_ok=True)
+    if all_reports or json_report:
+        json_path = report_dir / f"{_make_report_filename(target)}.json"
+        save_json_report(report_payload, json_path)
+        console.print(f"[green]JSON report saved to {json_path}[/green]")
+    if all_reports or html:
+        html_path = report_dir / f"{_make_report_filename(target)}.html"
+        save_html_report(report_payload, html_path)
+        console.print(f"[green]HTML report saved to {html_path}[/green]")
+    if all_reports or pdf:
+        pdf_path = report_dir / f"{_make_report_filename(target)}.pdf"
+        save_pdf_report(report_payload, pdf_path)
+        console.print(f"[green]PDF report saved to {pdf_path}[/green]")
 
     if output_format == "json":
         payload = {
@@ -184,6 +224,9 @@ def scan(
             )
         console.print(port_table)
 
+    if all_reports or html or pdf or json_report:
+        console.print(f"[green]Reports written to {report_dir.resolve()}[/green]")
+
     if decision["recommendations"]:
         console.print("\n[bold]Recommendations[/bold]")
         for recommendation in decision["recommendations"]:
@@ -194,6 +237,13 @@ def scan(
 def version() -> None:
     show_banner()
     console.print("[green]CyberRecon 3.0.0-alpha[/green]")
+
+
+def _make_report_filename(target: str) -> str:
+    parsed = urllib.parse.urlparse(target)
+    base = parsed.netloc or parsed.path or target
+    sanitized = re.sub(r"[^A-Za-z0-9_.-]", "_", base)
+    return sanitized.strip("._-") or "cyberrecon_report"
 
 
 @app.command()
