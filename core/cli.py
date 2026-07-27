@@ -1,11 +1,14 @@
 import typer
 
-from core.banner import show_banner
-from core.logger import info
+from rich.console import Console
+from rich.table import Table
 
-app = typer.Typer(
-    help="CyberRecon Framework"
-)
+from core.banner import show_banner
+from scanners.scanner import Scanner
+
+app = typer.Typer()
+
+console = Console()
 
 
 @app.command()
@@ -13,11 +16,26 @@ def scan(target: str):
 
     show_banner()
 
-    info(f"Target : {target}")
+    scanner = Scanner()
 
-    info("Scanner Engine is loading...")
+    result = scanner.scan(target)
 
-    info("This feature will be implemented in Lesson 3.")
+    table = Table(title="HTTP Information")
+
+    table.add_column("Field")
+    table.add_column("Value")
+
+    table.add_row("Target", target)
+    table.add_row("URL", result["url"])
+    table.add_row("Status Code", str(result["status"]))
+    table.add_row("Response Time", f'{result["time"]} sec')
+    table.add_row("Server", result["server"])
+    table.add_row("Content-Type", result["content_type"])
+    table.add_row("Title", result["title"])
+    table.add_row("Language", result["language"])
+    table.add_row("Page Size", f'{result["page_size"]} Bytes')
+
+    console.print(table)
 
 
 @app.command()
@@ -31,4 +49,4 @@ def doctor():
 
     show_banner()
 
-    info("Everything looks good.")
+    console.print("[green]Everything looks good.[/green]")
