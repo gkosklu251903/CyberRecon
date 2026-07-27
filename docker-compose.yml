@@ -1,0 +1,19 @@
+services:
+  cyberrecon:
+    build: .
+    image: cyberrecon:latest
+    container_name: cyberrecon
+    environment:
+      LOG_LEVEL: INFO
+      TIMEOUT: 10
+      THREADS: 100
+    volumes:
+      - ./output:/app/output
+    # Usage:
+    #   docker compose run --rm cyberrecon scan example.com --all
+
+  # Future services (database, cache, etc.) can be added here, e.g.:
+  # postgres:
+  #   image: postgres:16-alpine
+  # redis:
+  #   image: redis:7-alpine

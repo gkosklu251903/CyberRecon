@@ -154,7 +154,7 @@ class DecisionEngine:
                         recommendation=f"Inspect {finding.get('service', 'service')} on port {finding['port']}",
                         confidence=80,
                         category=finding.get("category", "Service"),
-                        metadata={"port": finding["port"], "status": finding["status"], "banner": finding.get("banner")},
+                        metadata={"port": finding["port"], "banner": finding.get("banner")},
                     )
                 )
 

@@ -3,12 +3,12 @@ import socket
 import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional
 
+from core.constants import DEFAULT_THREADS
 from scanners.banner_grabber import BannerGrabber
 from scanners.service_detector import ServiceDetector
 
 
 class PortScanner:
-    DEFAULT_THREADS = 100
     DEFAULT_PORT_RANGE = range(1, 1001)
 
     def __init__(self, threads: int = DEFAULT_THREADS, timeout: float = 1.0) -> None:
