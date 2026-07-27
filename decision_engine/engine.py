@@ -1,6 +1,10 @@
 from typing import Any, Dict, List, Set
 
+from decision_engine.mappings import Mappings
+from decision_engine.recommendations import RecommendationEngine
 from decision_engine.service_rules import ServiceDecisionRules
+from models.finding import Finding
+from risk.risk_engine import RiskEngine
 
 
 class DecisionEngine:
@@ -13,8 +17,15 @@ class DecisionEngine:
         (60, "Critical"),
     ]
 
+    def __init__(self) -> None:
+        self.service_rules = ServiceDecisionRules()
+        self.risk_engine = RiskEngine()
+        self.recommendation_engine = RecommendationEngine()
+        self.mappings = Mappings()
+
     def evaluate(
         self,
+        target: str,
         headers_payload: Dict[str, Any],
         tech_payload: Dict[str, Any],
         network_payload: Dict[str, Any],
@@ -37,6 +48,21 @@ class DecisionEngine:
 
         mitre_techniques = self._aggregate_mitre(tech_payload.get("technology_findings", []))
 
+        findings = self._collect_findings(
+            headers_payload,
+            network_payload,
+            content_payload,
+            service_payload,
+        )
+
+        risk_summary = self.risk_engine.score_findings(findings)
+        intelligence = self.risk_engine.build_intelligence(findings)
+        asset_summary = self.risk_engine.build_asset_summary(target, {
+            "network_report": network_payload,
+            "port_report": service_payload or {},
+            "technology_report": tech_payload,
+        })
+
         recommendations = self._build_recommendations(
             headers_payload,
             tech_payload,
@@ -44,6 +70,12 @@ class DecisionEngine:
             content_payload,
             service_payload,
         )
+        next_steps = []
+        if service_payload:
+            next_steps = self.recommendation_engine.build_next_steps(
+                service_payload.get("service_findings", []),
+                tech_payload.get("technology_findings", []),
+            )
 
         return {
             "header_score": header_score,
@@ -56,6 +88,11 @@ class DecisionEngine:
             "owasp_top10": sorted(owasp_top10),
             "mitre_techniques": sorted(mitre_techniques),
             "recommendations": recommendations,
+            "next_steps": next_steps,
+            "findings": [finding.to_dict() for finding in findings],
+            "risk_summary": risk_summary,
+            "intelligence": intelligence,
+            "asset_summary": asset_summary,
             "decision_payload": {
                 "header_payload": headers_payload,
                 "technology_payload": tech_payload,
@@ -78,6 +115,68 @@ class DecisionEngine:
                 break
             level = name
         return level
+
+    def _collect_findings(
+        self,
+        headers_payload: Dict[str, Any],
+        network_payload: Dict[str, Any],
+        content_payload: Dict[str, Any],
+        service_payload: Dict[str, Any] | None = None,
+    ) -> List[Finding]:
+        findings: List[Finding] = []
+
+        for finding in headers_payload.get("decision_payload", {}).get("header_findings", []):
+            findings.append(
+                Finding(
+                    title=finding["name"],
+                    description=finding["description"],
+                    severity=finding["severity"],
+                    risk_score=finding["risk_score"],
+                    owasp_top10=finding.get("owasp_top10", []),
+                    mitre_techniques=[],
+                    recommendation=finding["recommendation"],
+                    confidence=90,
+                    category="Header",
+                    metadata={"present": finding["present"], "value": finding["value"]},
+                )
+            )
+
+        if service_payload:
+            for finding in service_payload.get("service_findings", []):
+                findings.append(
+                    Finding(
+                        title=f"Port {finding['port']} {finding.get('service', 'Unknown')}",
+                        description=finding.get("banner", ""),
+                        severity=finding.get("risk_level", "Medium"),
+                        risk_score=15 if finding.get("risk_level") == "High" else 8 if finding.get("risk_level") == "Medium" else 4,
+                        owasp_top10=self.mappings.get_owasp_for_service(finding.get("service", "")),
+                        mitre_techniques=self.mappings.get_mitre_for_service(finding.get("service", "")),
+                        recommendation=f"Inspect {finding.get('service', 'service')} on port {finding['port']}",
+                        confidence=80,
+                        category=finding.get("category", "Service"),
+                        metadata={"port": finding["port"], "status": finding["status"], "banner": finding.get("banner")},
+                    )
+                )
+
+        for path_finding in content_payload.get("decision_payload", {}).get("content_findings", {}).get("paths", []):
+            severity = "High" if path_finding.get("path") in {"/.git/", "/.env"} else "Medium"
+            score = 30 if path_finding.get("path") in {"/.git/", "/.env"} else 10
+            findings.append(
+                Finding(
+                    title=path_finding.get("path", "Unknown path"),
+                    description=f"Status {path_finding.get('status_code')}",
+                    severity=severity,
+                    risk_score=score,
+                    owasp_top10=["A05:2021-Security Misconfiguration"] if severity != "Low" else [],
+                    mitre_techniques=["T1565"] if path_finding.get("path") == "/.env" else [],
+                    recommendation=f"Review exposed path {path_finding.get('path')}",
+                    confidence=70,
+                    category="Content",
+                    metadata={"url": path_finding.get("url"), "status_code": path_finding.get("status_code")},
+                )
+            )
+
+        return findings
 
     def _merge_unique(self, *lists: List[str]) -> Set[str]:
         result: Set[str] = set()

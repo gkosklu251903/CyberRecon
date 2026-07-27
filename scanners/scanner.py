@@ -30,6 +30,7 @@ class Scanner:
         content_report = self.content_discovery.discover(target, response)
         port_report = self.port_scanner.scan(target, ports=ports, port_range=port_range)
         decision_report = self.decision_engine.evaluate(
+            target,
             header_report,
             technology_report,
             network_report,
