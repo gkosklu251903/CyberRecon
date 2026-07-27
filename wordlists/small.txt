@@ -1,0 +1,22 @@
+# CyberRecon small wordlist - quick common paths
+# 20 entries
+admin
+login
+dashboard
+config
+backup
+.git
+.env
+api
+uploads
+test
+dev
+wp-admin
+phpmyadmin
+.well-known
+robots.txt
+sitemap.xml
+server-status
+.htaccess
+console
+actuator

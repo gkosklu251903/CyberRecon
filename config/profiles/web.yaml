@@ -1,0 +1,15 @@
+# Web Scan: focused on web content/framework discovery, skips port scanning.
+
+scanner:
+  threads: 100
+  timeout: 8
+  retries: 1
+  wordlist: wordlists/common.txt
+
+modules:
+  ports: false
+  content: true
+
+reports:
+  html: true
+  json: true

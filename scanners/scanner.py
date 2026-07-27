@@ -1,7 +1,8 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from analyzers.headers_analyzer import HeadersAnalyzer
 from analyzers.tech_detector import TechDetector
+from core.config_loader import AppConfig, load_config
 from decision_engine.engine import DecisionEngine
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
@@ -11,18 +12,39 @@ from scanners.network_discovery import NetworkDiscovery
 from scanners.parser import HTMLParser
 from scanners.port_scanner import PortScanner
 
+EMPTY_PORT_REPORT = {
+    "ports": [],
+    "service_findings": [],
+    "total_risk_score": 0,
+    "recommendations": [],
+    "service_payload": {"service_findings": [], "total_risk_score": 0, "recommendations": []},
+}
+
 
 class Scanner:
-    def __init__(self) -> None:
-        self.client = HTTPClient()
+    def __init__(self, config: Optional[AppConfig] = None) -> None:
+        self.config = config or load_config()
+
+        self.client = HTTPClient(
+            timeout=self.config.scanner.timeout,
+            user_agent=self.config.scanner.user_agent,
+            retries=self.config.scanner.retries,
+        )
         self.headers_analyzer = HeadersAnalyzer()
         self.tech_detector = TechDetector()
         self.network_discovery = NetworkDiscovery()
-        self.content_discovery = ContentDiscovery()
-        self.port_scanner = PortScanner()
+        self.content_discovery = ContentDiscovery(
+            client=self.client,
+            threads=self.config.scanner.threads,
+            wordlist_path=self.config.scanner.wordlist,
+        )
+        self.port_scanner = PortScanner(threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
-        self.plugin_manager = PluginManager()
-        self.plugin_manager.load_plugins()
+
+        self.plugin_manager: Optional[PluginManager] = None
+        if self.config.plugins.enabled:
+            self.plugin_manager = PluginManager()
+            self.plugin_manager.load_plugins()
 
     def scan(
         self, target: str, ports: None | list[int] = None, port_range: None | str = None
@@ -33,8 +55,16 @@ class Scanner:
         header_report = self.headers_analyzer.analyze(raw_headers)
         technology_report = self.tech_detector.analyze(raw_headers, response.text)
         network_report = self.network_discovery.discover(target, response)
-        content_report = self.content_discovery.discover(target, response)
-        port_report = self.port_scanner.scan(target, ports=ports, port_range=port_range)
+
+        content_report = (
+            self.content_discovery.discover(target, response) if self.config.modules.content else {}
+        )
+        port_report = (
+            self.port_scanner.scan(target, ports=ports, port_range=port_range)
+            if self.config.modules.ports
+            else dict(EMPTY_PORT_REPORT)
+        )
+
         decision_report = self.decision_engine.evaluate(
             target,
             header_report,
@@ -44,14 +74,7 @@ class Scanner:
             port_report,
         )
 
-        plugin_context = PluginContext(
-            target=target,
-            http=response,
-            headers=dict(response.headers),
-            ports=ports or [],
-            findings=decision_report.get("recommendations", []),
-        )
-        plugin_results = self.plugin_manager.run_plugins(plugin_context)
+        plugin_results = self._run_plugins(target, response, ports, decision_report)
 
         return {
             "target": target,
@@ -71,6 +94,19 @@ class Scanner:
             "decision_report": decision_report,
             "plugin_results": plugin_results,
         }
+
+    def _run_plugins(self, target, response, ports, decision_report):
+        if self.plugin_manager is None:
+            return [{"name": "Plugins", "status": "disabled", "output": "Plugin system disabled in config"}]
+
+        plugin_context = PluginContext(
+            target=target,
+            http=response,
+            headers=dict(response.headers),
+            ports=ports or [],
+            findings=decision_report.get("recommendations", []),
+        )
+        return self.plugin_manager.run_plugins(plugin_context)
 
 
 def main() -> None:

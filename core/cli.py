@@ -2,13 +2,16 @@ import json
 import re
 import urllib.parse
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
 from core.banner import show_banner
+from core.config_loader import available_profiles, load_config
+from core.logger import set_level
+from core.logger import warning as log_warning
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
@@ -58,17 +61,20 @@ def scan(
         help="Directory to save generated reports.",
         show_default=True,
     ),
-    html: bool = typer.Option(
-        False,
-        help="Generate an HTML report.",
+    html: Optional[bool] = typer.Option(
+        None,
+        "--html/--no-html",
+        help="Generate an HTML report (default: from config).",
     ),
-    pdf: bool = typer.Option(
-        False,
-        help="Generate a PDF report.",
+    pdf: Optional[bool] = typer.Option(
+        None,
+        "--pdf/--no-pdf",
+        help="Generate a PDF report (default: from config).",
     ),
-    json_report: bool = typer.Option(
-        False,
-        help="Generate a JSON report.",
+    json_report: Optional[bool] = typer.Option(
+        None,
+        "--json-report/--no-json-report",
+        help="Generate a JSON report (default: from config).",
     ),
     all_reports: bool = typer.Option(
         False,
@@ -79,23 +85,85 @@ def scan(
         None,
         help="Optional output file path for direct JSON output.",
     ),
+    profile: Optional[str] = typer.Option(
+        None,
+        "--profile",
+        help=f"Scan profile ({', '.join(available_profiles())}).",
+    ),
+    threads: Optional[int] = typer.Option(None, help="Override scanner.threads."),
+    timeout: Optional[float] = typer.Option(None, help="Override scanner.timeout (seconds)."),
+    retries: Optional[int] = typer.Option(None, help="Override scanner.retries."),
+    user_agent: Optional[str] = typer.Option(None, help="Override scanner.user_agent."),
+    wordlist: Optional[str] = typer.Option(
+        None, help="Path to a wordlist file for content discovery, e.g. wordlists/ctf.txt."
+    ),
+    ports_scan: Optional[bool] = typer.Option(
+        None,
+        "--ports-scan/--no-ports-scan",
+        help="Enable/disable the port scanning module (default: from config/profile).",
+    ),
+    content_scan: Optional[bool] = typer.Option(
+        None,
+        "--content-scan/--no-content-scan",
+        help="Enable/disable the content discovery module (default: from config/profile).",
+    ),
+    no_plugins: bool = typer.Option(
+        False,
+        "--no-plugins",
+        help="Disable the plugin system for this run.",
+    ),
 ) -> None:
     show_banner()
 
-    scanner = Scanner()
-    result = scanner.scan(target, ports=_parse_ports(ports), port_range=port_range or None)
+    overrides: dict[str, Any] = {}
+
+    def _set(section: str, key: str, value: Any) -> None:
+        if value is not None:
+            overrides.setdefault(section, {})[key] = value
+
+    _set("scanner", "threads", threads)
+    _set("scanner", "timeout", timeout)
+    _set("scanner", "retries", retries)
+    _set("scanner", "user_agent", user_agent)
+    _set("scanner", "wordlist", wordlist)
+    _set("modules", "ports", ports_scan)
+    _set("modules", "content", content_scan)
+    if no_plugins:
+        overrides.setdefault("plugins", {})["enabled"] = False
+
+    parsed_ports = _parse_ports(ports)
+    if (parsed_ports or port_range) and ports_scan is None:
+        overrides.setdefault("modules", {})["ports"] = True
+
+    config = load_config(profile=profile, overrides=overrides)
+    set_level(config.logging.level)
+    for message in config.warnings:
+        log_warning(message)
+
+    console.print(
+        f"[dim]Profile: {config.profile or 'default'} | "
+        f"threads={config.scanner.threads} timeout={config.scanner.timeout}s "
+        f"retries={config.scanner.retries}[/dim]"
+    )
+
+    scanner = Scanner(config)
+    result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
     report_payload = build_report(result)
 
+    resolved_html = config.reports.html if html is None else html
+    resolved_pdf = config.reports.pdf if pdf is None else pdf
+    resolved_json = config.reports.json if json_report is None else json_report
+
     report_dir.mkdir(parents=True, exist_ok=True)
-    if all_reports or json_report:
+    if all_reports or resolved_json:
         json_path = report_dir / f"{_make_report_filename(target)}.json"
         save_json_report(report_payload, json_path)
         console.print(f"[green]JSON report saved to {json_path}[/green]")
-    if all_reports or html:
+    if all_reports or resolved_html:
         html_path = report_dir / f"{_make_report_filename(target)}.html"
         save_html_report(report_payload, html_path)
         console.print(f"[green]HTML report saved to {html_path}[/green]")
-    if all_reports or pdf:
+    if all_reports or resolved_pdf:
         pdf_path = report_dir / f"{_make_report_filename(target)}.pdf"
         save_pdf_report(report_payload, pdf_path)
         console.print(f"[green]PDF report saved to {pdf_path}[/green]")
@@ -224,7 +292,7 @@ def scan(
             )
         console.print(port_table)
 
-    if all_reports or html or pdf or json_report:
+    if all_reports or resolved_html or resolved_pdf or resolved_json:
         console.print(f"[green]Reports written to {report_dir.resolve()}[/green]")
 
     if decision["recommendations"]:

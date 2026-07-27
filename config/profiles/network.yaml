@@ -1,0 +1,13 @@
+# Network Scan: port/service focused, skips content discovery.
+
+scanner:
+  threads: 300
+  timeout: 3
+  retries: 1
+
+modules:
+  ports: true
+  content: false
+
+reports:
+  json: true

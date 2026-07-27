@@ -20,10 +20,12 @@ LABEL org.opencontainers.image.title="CyberRecon" \
       org.opencontainers.image.authors="Goktug Kosklu"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    LOG_LEVEL=INFO \
-    TIMEOUT=5 \
-    THREADS=50
+    PYTHONUNBUFFERED=1
+
+# CYBERRECON_THREADS / CYBERRECON_TIMEOUT / CYBERRECON_LOG_LEVEL are intentionally
+# not preset here: config/config.yaml is the default source, and env vars sit
+# above profiles in precedence. Presetting them would silently override every
+# --profile value. Set them explicitly (-e) only when you want to force a value.
 
 WORKDIR /app
 

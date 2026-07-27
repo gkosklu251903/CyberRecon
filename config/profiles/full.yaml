@@ -1,0 +1,16 @@
+# Full Scan: everything enabled, all report formats, higher concurrency.
+
+scanner:
+  threads: 200
+  timeout: 10
+  retries: 2
+  wordlist: wordlists/large.txt
+
+modules:
+  ports: true
+  content: true
+
+reports:
+  html: true
+  json: true
+  pdf: true

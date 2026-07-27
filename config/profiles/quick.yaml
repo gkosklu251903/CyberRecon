@@ -1,0 +1,11 @@
+# Quick Scan: fast, passive-only recon (HTTP headers, tech, DNS/SSL).
+# Skips port scanning and content discovery for a fast pass.
+
+scanner:
+  threads: 50
+  timeout: 5
+  retries: 0
+
+modules:
+  ports: false
+  content: false

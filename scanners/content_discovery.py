@@ -1,9 +1,11 @@
 import concurrent.futures
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlparse
 
 import defusedxml.ElementTree as ET
 
+from core.logger import warning
 from scanners.http_client import HTTPClient
 
 
@@ -67,8 +69,30 @@ class ContentDiscovery:
         "Django": ["admin/", "static/", "media/"],
     }
 
-    def __init__(self) -> None:
-        self.client = HTTPClient()
+    def __init__(
+        self,
+        client: Optional[HTTPClient] = None,
+        threads: int = 20,
+        wordlist_path: Optional[str] = None,
+    ) -> None:
+        self.client = client or HTTPClient()
+        self.threads = threads
+        self.wordlist = self._load_wordlist(wordlist_path)
+
+    def _load_wordlist(self, wordlist_path: Optional[str]) -> List[str]:
+        if not wordlist_path:
+            return []
+        path = Path(wordlist_path)
+        if not path.exists():
+            warning(f"Wordlist not found: {wordlist_path} -> using built-in wordlist")
+            return []
+        entries = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            entries.append(stripped)
+        return entries
 
     def discover(self, target: str, response: Any) -> Dict[str, Any]:
         base_url = self._build_base_url(target)
@@ -186,12 +210,11 @@ class ContentDiscovery:
         return any(path in url.lower() for path in ["/api", "/swagger", "/openapi"])
 
     def _build_path_list(self, robots_report: Dict[str, Any], sitemap_report: Dict[str, Any]) -> List[str]:
-        paths = set(
-            self.INTERESTING_PATHS
-            + self.DEFAULT_PAGES
-            + self.API_PATHS
-            + [f"{entry}/" for entry in self.DIRECTORY_WORDLIST]
-        )
+        if self.wordlist:
+            directory_entries = self.wordlist
+        else:
+            directory_entries = [f"{entry}/" for entry in self.DIRECTORY_WORDLIST]
+        paths = set(self.INTERESTING_PATHS + self.DEFAULT_PAGES + self.API_PATHS + directory_entries)
         if robots_report["found"]:
             paths.update([path for path in robots_report["disallow"] if path])
             paths.update([path for path in robots_report["allow"] if path])
@@ -226,7 +249,7 @@ class ContentDiscovery:
 
     def _scan_paths(self, base_url: str, paths: List[str]) -> List[Dict[str, Any]]:
         results: List[Dict[str, Any]] = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=20) as executor:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=self.threads) as executor:
             futures = {executor.submit(self._probe_path, base_url, path): path for path in paths}
             for future in concurrent.futures.as_completed(futures):
                 results.append(future.result())

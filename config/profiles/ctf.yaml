@@ -1,0 +1,14 @@
+# CTF Scan: aggressive content discovery with a CTF-flavored wordlist, full port range.
+
+scanner:
+  threads: 200
+  timeout: 5
+  retries: 1
+  wordlist: wordlists/ctf.txt
+
+modules:
+  ports: true
+  content: true
+
+reports:
+  json: true

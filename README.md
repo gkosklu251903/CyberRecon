@@ -47,11 +47,11 @@ Convenience scripts are also available:
 
 #### Environment variables
 
-| Variable    | Default | Description                          |
-|-------------|---------|---------------------------------------|
-| `LOG_LEVEL` | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR`   |
-| `TIMEOUT`   | `5`     | HTTP request timeout, in seconds      |
-| `THREADS`   | `50`    | Concurrent workers for port scanning  |
+| Variable               | Default | Description                          |
+|-------------------------|---------|---------------------------------------|
+| `CYBERRECON_LOG_LEVEL`  | `INFO`  | `DEBUG`, `INFO`, `WARNING`, `ERROR`   |
+| `CYBERRECON_TIMEOUT`    | `5`     | HTTP/scanner timeout, in seconds      |
+| `CYBERRECON_THREADS`    | `50`    | Concurrent workers for scanning       |
 
 Set them via `-e` on `docker run` or the `environment:` block in `docker-compose.yml`.
 
@@ -64,7 +64,38 @@ python cyberrecon.py plugin enable|disable|list <name>
 python cyberrecon.py version
 ```
 
-Run `python cyberrecon.py scan --help` for the full list of scan options (`--ports`, `--port-range`, `--html`, `--pdf`, `--json-report`, `--all`, `--output-file`, ...).
+Run `python cyberrecon.py scan --help` for the full list of scan options (`--ports`, `--port-range`, `--html`, `--pdf`, `--json-report`, `--all`, `--output-file`, `--profile`, `--threads`, `--timeout`, `--wordlist`, ...).
+
+## Configuration
+
+All scanner settings (threads, timeout, retries, user-agent, wordlist, report formats, plugins, logging) live in [config/config.yaml](config/config.yaml). Resolution order, lowest to highest precedence:
+
+1. `config/config.yaml` (base defaults)
+2. `--profile <name>` (`config/profiles/<name>.yaml`, deep-merged over the base)
+3. `CYBERRECON_THREADS` / `CYBERRECON_TIMEOUT` / `CYBERRECON_LOG_LEVEL` env vars
+4. CLI flags on the `scan` command (always win)
+
+Invalid values (e.g. a non-numeric timeout) are reported and the built-in default is used instead — the scan still runs.
+
+### Profiles
+
+| Profile   | Behavior                                                             |
+|-----------|------------------------------------------------------------------------|
+| `quick`   | HTTP/header/tech/DNS only — skips port scanning and content discovery |
+| `full`    | Everything enabled, high concurrency, all report formats               |
+| `web`     | Content discovery focused (uses `wordlists/common.txt`), skips ports  |
+| `network` | Port/service focused, high thread count, skips content discovery       |
+| `ctf`     | Full scan with `wordlists/ctf.txt`                                     |
+
+```bash
+python cyberrecon.py scan example.com --profile full
+python cyberrecon.py scan example.com --threads 200 --timeout 20
+python cyberrecon.py scan example.com --wordlist wordlists/ctf.txt
+```
+
+### Wordlists
+
+Built-in lists live in [wordlists/](wordlists/): `small.txt`, `common.txt`, `large.txt`, `ctf.txt`. Point `--wordlist` (or `scanner.wordlist` in a profile/config file) at any of these or your own file — one path per line, `#` for comments.
 
 ## Development
 

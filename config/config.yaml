@@ -1,0 +1,24 @@
+# CyberRecon central configuration.
+# Precedence (lowest to highest): this file -> --profile -> CYBERRECON_* env vars -> CLI flags.
+
+scanner:
+  threads: 50
+  timeout: 5
+  retries: 1
+  user_agent: "CyberRecon/3.0"
+  wordlist: null
+
+modules:
+  ports: true
+  content: true
+
+reports:
+  html: false
+  json: false
+  pdf: false
+
+plugins:
+  enabled: true
+
+logging:
+  level: INFO

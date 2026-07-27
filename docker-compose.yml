@@ -3,14 +3,18 @@ services:
     build: .
     image: cyberrecon:latest
     container_name: cyberrecon
-    environment:
-      LOG_LEVEL: INFO
-      TIMEOUT: 10
-      THREADS: 100
+    # Env vars outrank --profile values, so none are set by default here.
+    # Uncomment only to force a value regardless of the chosen profile:
+    # environment:
+    #   CYBERRECON_LOG_LEVEL: DEBUG
+    #   CYBERRECON_TIMEOUT: 10
+    #   CYBERRECON_THREADS: 100
     volumes:
       - ./output:/app/output
+      - ./config:/app/config
+      - ./wordlists:/app/wordlists
     # Usage:
-    #   docker compose run --rm cyberrecon scan example.com --all
+    #   docker compose run --rm cyberrecon scan example.com --all --profile web
 
   # Future services (database, cache, etc.) can be added here, e.g.:
   # postgres:

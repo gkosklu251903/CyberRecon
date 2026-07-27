@@ -1,0 +1,240 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import yaml
+
+from core.constants import DEFAULT_LOG_LEVEL, DEFAULT_THREADS, DEFAULT_TIMEOUT
+
+CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
+DEFAULT_CONFIG_PATH = CONFIG_DIR / "config.yaml"
+PROFILES_DIR = CONFIG_DIR / "profiles"
+
+DEFAULT_RETRIES = 1
+DEFAULT_USER_AGENT = "CyberRecon/3.0"
+LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR"}
+
+ENV_MAP = {
+    "CYBERRECON_THREADS": ("scanner", "threads"),
+    "CYBERRECON_TIMEOUT": ("scanner", "timeout"),
+    "CYBERRECON_LOG_LEVEL": ("logging", "level"),
+}
+
+
+@dataclass
+class ScannerSettings:
+    threads: int = DEFAULT_THREADS
+    timeout: float = DEFAULT_TIMEOUT
+    retries: int = DEFAULT_RETRIES
+    user_agent: str = DEFAULT_USER_AGENT
+    wordlist: Optional[str] = None
+
+
+@dataclass
+class ModulesSettings:
+    ports: bool = True
+    content: bool = True
+
+
+@dataclass
+class ReportsSettings:
+    html: bool = False
+    json: bool = False
+    pdf: bool = False
+
+
+@dataclass
+class PluginsSettings:
+    enabled: bool = True
+
+
+@dataclass
+class LoggingSettings:
+    level: str = DEFAULT_LOG_LEVEL
+
+
+@dataclass
+class AppConfig:
+    scanner: ScannerSettings = field(default_factory=ScannerSettings)
+    modules: ModulesSettings = field(default_factory=ModulesSettings)
+    reports: ReportsSettings = field(default_factory=ReportsSettings)
+    plugins: PluginsSettings = field(default_factory=PluginsSettings)
+    logging: LoggingSettings = field(default_factory=LoggingSettings)
+    profile: Optional[str] = None
+    warnings: List[str] = field(default_factory=list)
+
+
+def available_profiles() -> List[str]:
+    if not PROFILES_DIR.exists():
+        return []
+    return sorted(path.stem for path in PROFILES_DIR.glob("*.yaml"))
+
+
+def _load_yaml(path: Path) -> Dict[str, Any]:
+    if not path.exists():
+        return {}
+    with path.open("r", encoding="utf-8") as handle:
+        data = yaml.safe_load(handle)
+    return data or {}
+
+
+def _deep_merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _set_path(data: Dict[str, Any], path: tuple, value: Any) -> None:
+    cursor = data
+    for key in path[:-1]:
+        cursor = cursor.setdefault(key, {})
+    cursor[path[-1]] = value
+
+
+def _env_overrides(environ: Dict[str, str]) -> Dict[str, Any]:
+    overrides: Dict[str, Any] = {}
+    for env_name, path in ENV_MAP.items():
+        if env_name in environ and environ[env_name] != "":
+            _set_path(overrides, path, environ[env_name])
+    return overrides
+
+
+def _coerce(
+    raw: Dict[str, Any],
+    key: str,
+    kind: type,
+    default: Any,
+    warnings: List[str],
+    field_name: str,
+    minimum: Optional[float] = None,
+    maximum: Optional[float] = None,
+    allowed: Optional[set] = None,
+) -> Any:
+    if key not in raw or raw[key] is None:
+        return default
+
+    value = raw[key]
+    try:
+        if kind is bool:
+            if isinstance(value, bool):
+                result: Any = value
+            elif isinstance(value, str):
+                lowered = value.strip().lower()
+                if lowered in {"1", "true", "yes", "on"}:
+                    result = True
+                elif lowered in {"0", "false", "no", "off"}:
+                    result = False
+                else:
+                    raise ValueError(lowered)
+            else:
+                result = bool(int(value))
+        elif kind is int:
+            result = int(value)
+        elif kind is float:
+            result = float(value)
+        else:
+            result = str(value)
+
+        if minimum is not None and result < minimum:
+            raise ValueError(result)
+        if maximum is not None and result > maximum:
+            raise ValueError(result)
+        if allowed is not None and result not in allowed:
+            raise ValueError(result)
+        return result
+    except (TypeError, ValueError):
+        warnings.append(f"Invalid {field_name} value -> using default value ({default})")
+        return default
+
+
+def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[str]) -> AppConfig:
+    scanner_raw = raw.get("scanner") or {}
+    modules_raw = raw.get("modules") or {}
+    reports_raw = raw.get("reports") or {}
+    plugins_raw = raw.get("plugins") or {}
+    logging_raw = raw.get("logging") or {}
+
+    scanner = ScannerSettings(
+        threads=_coerce(
+            scanner_raw, "threads", int, DEFAULT_THREADS, warnings, "threads", minimum=1, maximum=1000
+        ),
+        timeout=_coerce(
+            scanner_raw, "timeout", float, DEFAULT_TIMEOUT, warnings, "timeout", minimum=0.1, maximum=300
+        ),
+        retries=_coerce(
+            scanner_raw, "retries", int, DEFAULT_RETRIES, warnings, "retries", minimum=0, maximum=10
+        ),
+        user_agent=str(scanner_raw.get("user_agent") or DEFAULT_USER_AGENT),
+        wordlist=scanner_raw.get("wordlist") or None,
+    )
+
+    modules = ModulesSettings(
+        ports=_coerce(modules_raw, "ports", bool, True, warnings, "modules.ports"),
+        content=_coerce(modules_raw, "content", bool, True, warnings, "modules.content"),
+    )
+
+    reports = ReportsSettings(
+        html=_coerce(reports_raw, "html", bool, False, warnings, "reports.html"),
+        json=_coerce(reports_raw, "json", bool, False, warnings, "reports.json"),
+        pdf=_coerce(reports_raw, "pdf", bool, False, warnings, "reports.pdf"),
+    )
+
+    plugins = PluginsSettings(
+        enabled=_coerce(plugins_raw, "enabled", bool, True, warnings, "plugins.enabled"),
+    )
+
+    logging_settings = LoggingSettings(
+        level=str(
+            _coerce(
+                logging_raw,
+                "level",
+                str,
+                DEFAULT_LOG_LEVEL,
+                warnings,
+                "logging.level",
+                allowed=LOG_LEVELS,
+            )
+        ).upper(),
+    )
+
+    return AppConfig(
+        scanner=scanner,
+        modules=modules,
+        reports=reports,
+        plugins=plugins,
+        logging=logging_settings,
+        profile=profile,
+        warnings=warnings,
+    )
+
+
+def load_config(
+    profile: Optional[str] = None,
+    overrides: Optional[Dict[str, Any]] = None,
+    config_path: Optional[Path] = None,
+    environ: Optional[Dict[str, str]] = None,
+) -> AppConfig:
+    """Load configuration with precedence: defaults < config.yaml < profile < env < CLI overrides."""
+    warnings: List[str] = []
+    raw = _load_yaml(config_path or DEFAULT_CONFIG_PATH)
+
+    if profile:
+        profile_path = PROFILES_DIR / f"{profile}.yaml"
+        if profile_path.exists():
+            raw = _deep_merge(raw, _load_yaml(profile_path))
+        else:
+            known = ", ".join(available_profiles()) or "none"
+            warnings.append(f"Unknown profile '{profile}' (available: {known}) -> ignoring profile")
+            profile = None
+
+    raw = _deep_merge(raw, _env_overrides(environ if environ is not None else os.environ))
+    raw = _deep_merge(raw, overrides or {})
+
+    return _build_config(raw, warnings, profile)
