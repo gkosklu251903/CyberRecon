@@ -1,5 +1,8 @@
-import typer
+import json
+from pathlib import Path
+from typing import Any
 
+import typer
 from rich.console import Console
 from rich.table import Table
 
@@ -7,46 +10,147 @@ from core.banner import show_banner
 from scanners.scanner import Scanner
 
 app = typer.Typer()
-
 console = Console()
 
 
-@app.command()
-def scan(target: str):
+def _write_json(path: Path, payload: Any) -> None:
+    with path.open("w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2, ensure_ascii=False)
 
+
+@app.command()
+def scan(
+    target: str,
+    output_format: str = typer.Option(
+        "table",
+        help="Output format: table or json",
+        show_default=True,
+    ),
+    output_file: Path = typer.Option(
+        None,
+        help="Optional output file path for JSON output.",
+    ),
+) -> None:
     show_banner()
 
     scanner = Scanner()
-
     result = scanner.scan(target)
 
-    table = Table(title="HTTP Information")
+    if output_format == "json":
+        payload = {
+            "target": result["target"],
+            "summary": {
+                "status": result["status"],
+                "time": result["time"],
+                "server": result["server"],
+                "title": result["title"],
+                "language": result["language"],
+                "page_size": result["page_size"],
+            },
+            "headers": result["headers_report"],
+            "technologies": result["technology_report"],
+            "network": result["network_report"],
+            "decision": result["decision_report"],
+        }
+        if output_file:
+            _write_json(output_file, payload)
+            console.print(f"[green]JSON report saved to {output_file}[/green]")
+        else:
+            console.print_json(json.dumps(payload, ensure_ascii=False))
+        return
 
+    table = Table(title="HTTP Information")
     table.add_column("Field")
     table.add_column("Value")
-
-    table.add_row("Target", target)
+    table.add_row("Target", result["target"])
     table.add_row("URL", result["url"])
     table.add_row("Status Code", str(result["status"]))
-    table.add_row("Response Time", f'{result["time"]} sec')
+    table.add_row("Response Time", f"{result['time']} sec")
     table.add_row("Server", result["server"])
     table.add_row("Content-Type", result["content_type"])
     table.add_row("Title", result["title"])
     table.add_row("Language", result["language"])
-    table.add_row("Page Size", f'{result["page_size"]} Bytes')
+    table.add_row("Page Size", f"{result['page_size']} Bytes")
 
     console.print(table)
 
+    header_missing = result["headers_report"]["missing"]
+    header_table = Table(title="Security Headers")
+    header_table.add_column("Header")
+    header_table.add_column("Status")
+    for header in result["headers_report"]["headers"]:
+        header_table.add_row(header["name"], "Present" if header["present"] else "Missing")
+    console.print(header_table)
+
+    tech_table = Table(title="Technologies")
+    tech_table.add_column("Technology")
+    tech_table.add_column("Category")
+    tech_table.add_column("Confidence")
+    for tech in result["technology_report"]["technologies"]:
+        tech_table.add_row(tech["name"], tech["category"], str(tech["confidence"]))
+    console.print(tech_table)
+
+    network = result["network_report"]
+    dns_table = Table(title="DNS Information")
+    dns_table.add_column("Record")
+    dns_table.add_column("Value")
+    for record_type, values in network["dns_records"].items():
+        if values:
+            dns_table.add_row(record_type, ", ".join(values))
+    console.print(dns_table)
+
+    ip_table = Table(title="IP / Reverse DNS")
+    ip_table.add_column("IP Address")
+    ip_table.add_column("Reverse DNS")
+    for ip_address, reverse_host in network["reverse_dns"].items():
+        ip_table.add_row(ip_address, reverse_host or "-")
+    console.print(ip_table)
+
+    ssl_table = Table(title="SSL Information")
+    ssl_table.add_column("Field")
+    ssl_table.add_column("Value")
+    ssl = network["ssl_info"]
+    ssl_table.add_row("Present", str(ssl["present"]))
+    ssl_table.add_row("Issuer", ssl.get("issuer") or "-")
+    ssl_table.add_row("Valid From", ssl.get("valid_from") or "-")
+    ssl_table.add_row("Valid Until", ssl.get("valid_until") or "-")
+    ssl_table.add_row("Days Left", str(ssl.get("days_left") if ssl.get("days_left") is not None else "-"))
+    ssl_table.add_row("TLS Version", ssl.get("tls_version") or "-")
+    ssl_table.add_row("HSTS", "Present" if network["hsts_present"] else "Missing")
+    console.print(ssl_table)
+
+    if network["cdns"]:
+        cdn_table = Table(title="Detected CDNs")
+        cdn_table.add_column("Provider")
+        for cdn in network["cdns"]:
+            cdn_table.add_row(cdn)
+        console.print(cdn_table)
+
+    summary_table = Table(title="Decision Summary")
+    summary_table.add_column("Metric")
+    summary_table.add_column("Value")
+    decision = result["decision_report"]
+    summary_table.add_row("Header Risk", str(decision["header_score"]))
+    summary_table.add_row("Technology Risk", str(decision["technology_score"]))
+    summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
+    summary_table.add_row("Risk Level", decision["risk_level"])
+    summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
+    summary_table.add_row("MITRE Techniques", ", ".join(decision["mitre_techniques"]))
+    console.print(summary_table)
+
+    if decision["recommendations"]:
+        console.print("\n[bold]Recommendations[/bold]")
+        for recommendation in decision["recommendations"]:
+            console.print(f"• {recommendation}")
+
 
 @app.command()
-def version():
-
+def version() -> None:
     show_banner()
+    console.print("[green]CyberRecon 3.0.0-alpha[/green]")
 
 
 @app.command()
-def doctor():
-
+def doctor() -> None:
     show_banner()
-
     console.print("[green]Everything looks good.[/green]")

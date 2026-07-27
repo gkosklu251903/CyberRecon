@@ -1,38 +1,52 @@
+from typing import Any, Dict
+
+from analyzers.headers_analyzer import HeadersAnalyzer
+from analyzers.tech_detector import TechDetector
+from decision_engine.engine import DecisionEngine
 from scanners.http_client import HTTPClient
+from scanners.network_discovery import NetworkDiscovery
 from scanners.parser import HTMLParser
 
 
 class Scanner:
-
-    def __init__(self):
-
+    def __init__(self) -> None:
         self.client = HTTPClient()
+        self.headers_analyzer = HeadersAnalyzer()
+        self.tech_detector = TechDetector()
+        self.network_discovery = NetworkDiscovery()
+        self.decision_engine = DecisionEngine()
 
-    def scan(self, target: str):
-
+    def scan(self, target: str) -> Dict[str, Any]:
         response, elapsed = self.client.get(target)
-
         parser = HTMLParser(response.text)
+        raw_headers = dict(response.headers)
+        header_report = self.headers_analyzer.analyze(raw_headers)
+        technology_report = self.tech_detector.analyze(raw_headers, response.text)
+        network_report = self.network_discovery.discover(target, response)
+        decision_report = self.decision_engine.evaluate(header_report, technology_report, network_report)
 
         return {
-
+            "target": target,
             "url": response.url,
-
             "status": response.status_code,
-
             "time": round(elapsed, 3),
-
             "server": response.headers.get("Server", "Unknown"),
-
-            "content_type": response.headers.get(
-                "Content-Type",
-                "Unknown"
-            ),
-
+            "content_type": response.headers.get("Content-Type", "Unknown"),
             "title": parser.title(),
-
             "language": parser.language(),
-
-            "page_size": len(response.content)
-
+            "page_size": len(response.content),
+            "headers_report": header_report,
+            "technology_report": technology_report,
+            "network_report": network_report,
+            "decision_report": decision_report,
         }
+
+
+def main() -> None:
+    scanner = Scanner()
+    result = scanner.scan("https://example.com")
+    print(result)
+
+
+if __name__ == "__main__":
+    main()
