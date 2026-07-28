@@ -17,6 +17,7 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
     secret_findings = secret_discovery_report.get("decision_payload", {}).get("findings", [])
     api_report = scan_result.get("api_report", {})
     tech_fingerprint_report = scan_result.get("tech_fingerprint_report", {})
+    auth_session_report = scan_result.get("auth_session_report", {})
 
     return {
         "target": scan_result["target"],
@@ -71,6 +72,20 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
             "risk": {
                 "total_risk_score": tech_fingerprint_report.get("total_risk_score", 0),
                 "findings": tech_fingerprint_report.get("decision_payload", {}).get("findings", []),
+            },
+        },
+        "authentication": {
+            "discovery": auth_session_report.get("discovery", {}),
+            "login_forms": auth_session_report.get("login_forms", {}),
+            "session": auth_session_report.get("session", {}),
+            "jwt": auth_session_report.get("jwt", {}),
+            "csrf": auth_session_report.get("csrf", {}),
+            "mfa": auth_session_report.get("mfa", {}),
+            "password_policy": auth_session_report.get("password_policy", {}),
+            "summary": auth_session_report.get("summary", {}),
+            "risk": {
+                "total_risk_score": auth_session_report.get("total_risk_score", 0),
+                "findings": auth_session_report.get("decision_payload", {}).get("findings", []),
             },
         },
         "decision": scan_result["decision_report"],

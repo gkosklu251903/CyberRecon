@@ -236,5 +236,31 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
     story.append(tech_table)
     story.append(Spacer(1, 12))
 
+    auth = report.get("authentication", {})
+    auth_summary = auth.get("summary", {})
+    auth_detail = {
+        "Login page": _text_or_dash(auth_summary.get("login_page")),
+        "Session": _text_or_dash(auth_summary.get("session")),
+        "JWT": _text_or_dash(auth_summary.get("jwt")),
+        "CSRF": _text_or_dash(auth_summary.get("csrf")),
+        "MFA": _text_or_dash(auth_summary.get("mfa")),
+        "Authentication methods": _text_or_dash(auth.get("session", {}).get("auth_methods", [])),
+        "Login forms found": len(auth.get("login_forms", {}).get("forms", [])),
+        "Auth/session risk score": _text_or_dash(auth.get("risk", {}).get("total_risk_score")),
+    }
+    auth_table = Table(_build_table_data(auth_detail), colWidths=[220, 280])
+    auth_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+            ]
+        )
+    )
+    story.append(Paragraph("Authentication & Session Security", styles["Heading2"]))
+    story.append(auth_table)
+    story.append(Spacer(1, 12))
+
     doc.build(story)
     return output_path

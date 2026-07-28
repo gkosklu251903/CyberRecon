@@ -13,3 +13,4 @@ modules:
   secret_discovery: false
   api_discovery: false
   tech_fingerprint: false
+  auth_session: false

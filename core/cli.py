@@ -137,6 +137,12 @@ def scan(
         help="Enable/disable the CMS & framework fingerprint module (CMS, backend/frontend "
         "framework, language, server, CDN, WAF, database hints; default: from config/profile).",
     ),
+    auth_session_scan: Optional[bool] = typer.Option(
+        None,
+        "--auth-session/--no-auth-session",
+        help="Enable/disable the authentication & session security module (login/auth "
+        "endpoint discovery, session cookies, JWT, CSRF, MFA hints; default: from config/profile).",
+    ),
     no_plugins: bool = typer.Option(
         False,
         "--no-plugins",
@@ -177,6 +183,7 @@ def scan(
     _set("modules", "secret_discovery", secret_discovery_scan)
     _set("modules", "api_discovery", api_discovery_scan)
     _set("modules", "tech_fingerprint", tech_fingerprint_scan)
+    _set("modules", "auth_session", auth_session_scan)
     _set("multi_target", "threads", task_threads)
     _set("multi_target", "retries", task_retries)
     _set("multi_target", "timeout", task_timeout)
@@ -263,6 +270,7 @@ def scan(
             "secret_discovery": result["secret_discovery_report"],
             "api_discovery": result["api_report"],
             "tech_fingerprint": result["tech_fingerprint_report"],
+            "auth_session": result["auth_session_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -306,6 +314,7 @@ def scan(
     _print_secret_discovery_tables(result.get("secret_discovery_report", {}))
     _print_api_discovery_tables(result.get("api_report", {}))
     _print_tech_fingerprint_tables(result.get("tech_fingerprint_report", {}))
+    _print_auth_session_tables(result.get("auth_session_report", {}))
 
     network = result["network_report"]
     dns_table = Table(title="DNS Information")
@@ -356,6 +365,7 @@ def scan(
     summary_table.add_row("Secret Discovery Risk", str(decision.get("secret_discovery_score", 0)))
     summary_table.add_row("API Discovery Risk", str(decision.get("api_score", 0)))
     summary_table.add_row("Tech Fingerprint Risk", str(decision.get("tech_fingerprint_score", 0)))
+    summary_table.add_row("Auth/Session Risk", str(decision.get("auth_session_score", 0)))
     summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
     summary_table.add_row("Risk Level", decision["risk_level"])
     summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
@@ -686,6 +696,69 @@ def _print_tech_fingerprint_tables(tech_report: dict[str, Any]) -> None:
         ", ".join(database.get("detected_from_errors", [])) or database.get("inferred") or "None",
     )
     console.print(fingerprint_table)
+
+
+def _print_auth_session_tables(auth_report: dict[str, Any]) -> None:
+    if not auth_report:
+        return
+
+    summary = auth_report.get("summary", {})
+    summary_table = Table(title="Authentication Summary")
+    summary_table.add_column("Field")
+    summary_table.add_column("Value")
+    summary_table.add_row("Login Page", summary.get("login_page", "-"))
+    summary_table.add_row("Session", summary.get("session", "-"))
+    summary_table.add_row("JWT", summary.get("jwt", "-"))
+    summary_table.add_row("CSRF", summary.get("csrf", "-"))
+    summary_table.add_row("MFA", summary.get("mfa", "-"))
+    console.print(summary_table)
+
+    accessible_endpoints = [
+        item for item in auth_report.get("discovery", {}).get("endpoints", []) if item["accessible"]
+    ]
+    if accessible_endpoints:
+        endpoint_table = Table(title="Authentication Endpoints")
+        endpoint_table.add_column("Path")
+        endpoint_table.add_column("Category")
+        endpoint_table.add_column("Status")
+        for item in accessible_endpoints:
+            endpoint_table.add_row(item["path"], item["category"], str(item["status_code"]))
+        console.print(endpoint_table)
+
+    session = auth_report.get("session", {})
+    session_cookies = [c for c in session.get("cookies", []) if c["is_session_cookie"]]
+    if session_cookies:
+        cookie_table = Table(title="Session Cookies")
+        cookie_table.add_column("Name")
+        cookie_table.add_column("Secure")
+        cookie_table.add_column("HttpOnly")
+        cookie_table.add_column("SameSite")
+        cookie_table.add_column("Persistence")
+        for cookie in session_cookies:
+            cookie_table.add_row(
+                cookie["name"],
+                "✓" if cookie["secure"] else "✗",
+                "✓" if cookie["http_only"] else "✗",
+                cookie.get("same_site") or "-",
+                cookie["persistence"],
+            )
+        console.print(cookie_table)
+
+    jwt = auth_report.get("jwt", {})
+    if jwt.get("detected"):
+        jwt_table = Table(title="JWT Analysis")
+        jwt_table.add_column("Token")
+        jwt_table.add_column("Algorithm")
+        jwt_table.add_column("Expiration")
+        jwt_table.add_column("Issuer")
+        for token in jwt.get("tokens", []):
+            jwt_table.add_row(
+                token["masked_token"],
+                token.get("algorithm") or "-",
+                str(token.get("expiration") or "-"),
+                token.get("issuer") or "-",
+            )
+        console.print(jwt_table)
 
 
 def _scan_multi_target(

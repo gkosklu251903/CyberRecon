@@ -15,6 +15,7 @@ modules:
   secret_discovery: true
   api_discovery: true
   tech_fingerprint: true
+  auth_session: true
 
 reports:
   html: false

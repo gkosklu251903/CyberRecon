@@ -45,6 +45,7 @@ class ModulesSettings:
     secret_discovery: bool = True
     api_discovery: bool = True
     tech_fingerprint: bool = True
+    auth_session: bool = True
 
 
 @dataclass
@@ -208,6 +209,7 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         tech_fingerprint=_coerce(
             modules_raw, "tech_fingerprint", bool, True, warnings, "modules.tech_fingerprint"
         ),
+        auth_session=_coerce(modules_raw, "auth_session", bool, True, warnings, "modules.auth_session"),
     )
 
     reports = ReportsSettings(

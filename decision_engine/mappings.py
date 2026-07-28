@@ -75,6 +75,16 @@ class Mappings:
             "A05:2021-Security Misconfiguration",
             "A03:2021-Injection",
         ],
+        "session_cookie_missing_secure": ["A02:2021-Cryptographic Failures"],
+        "session_cookie_missing_httponly": ["A05:2021-Security Misconfiguration"],
+        "session_cookie_missing_samesite": ["A01:2021-Broken Access Control"],
+        "jwt_alg_none": [
+            "A02:2021-Cryptographic Failures",
+            "A07:2021-Identification and Authentication Failures",
+        ],
+        "jwt_missing_expiration": ["A07:2021-Identification and Authentication Failures"],
+        "jwt_expired_still_present": ["A07:2021-Identification and Authentication Failures"],
+        "csrf_protection_not_detected": ["A01:2021-Broken Access Control"],
     }
 
     WEBFINDING_TO_MITRE = {
@@ -102,6 +112,10 @@ class Mappings:
         "server_outdated_version": ["T1190"],
         "server_version_disclosure": ["T1592"],
         "database_error_disclosure": ["T1590"],
+        "session_cookie_missing_secure": ["T1557"],
+        "jwt_alg_none": ["T1606"],
+        "jwt_missing_expiration": ["T1606"],
+        "csrf_protection_not_detected": ["T1185"],
     }
 
     def get_owasp_for_service(self, service_name: str) -> List[str]:

@@ -534,6 +534,117 @@ HTML_TEMPLATE = """<!doctype html>
       <tr><th>Inferred (low confidence)</th><td>{{ report.tech_fingerprint.database.inferred or "-" }}</td></tr>
     </table>
   </div>
+
+  <div class="section">
+    <h2>Authentication &amp; Session Security</h2>
+    <table>
+      <tr><th>Login Page</th><td>{{ report.authentication.summary.login_page }}</td></tr>
+      <tr><th>Session</th><td>{{ report.authentication.summary.session }}</td></tr>
+      <tr><th>JWT</th><td>{{ report.authentication.summary.jwt }}</td></tr>
+      <tr><th>CSRF</th><td>{{ report.authentication.summary.csrf }}</td></tr>
+      <tr><th>MFA</th><td>{{ report.authentication.summary.mfa }}</td></tr>
+      <tr><th>Auth/Session Risk Score</th><td>{{ report.authentication.risk.total_risk_score | default(0) }}</td></tr>
+    </table>
+
+    <h3>Authentication Endpoint Discovery</h3>
+    {% set accessible_auth_endpoints = report.authentication.discovery.endpoints | default([]) | selectattr("accessible") | list %}
+    {% if accessible_auth_endpoints %}
+      <table>
+        <tr><th>Path</th><th>Category</th><th>Status</th></tr>
+        {% for endpoint in accessible_auth_endpoints %}
+          <tr>
+            <td>{{ endpoint.path }}</td>
+            <td>{{ endpoint.category }}</td>
+            <td>{{ endpoint.status_code }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No authentication-related endpoints accessible.</p>
+    {% endif %}
+
+    <h3>Login Forms</h3>
+    {% if report.authentication.login_forms.forms %}
+      <table>
+        <tr><th>Page</th><th>Method</th><th>Action</th><th>Username Field</th><th>Password Field</th><th>Remember Me</th><th>CSRF Token</th></tr>
+        {% for form in report.authentication.login_forms.forms %}
+          <tr>
+            <td>{{ form.page_url }}</td>
+            <td>{{ form.method }}</td>
+            <td>{{ form.action }}</td>
+            <td>{{ form.username_field or "-" }}</td>
+            <td>{{ form.password_field or "-" }}</td>
+            <td>{{ "✓" if form.remember_me else "✗" }}</td>
+            <td>{{ "✓" if form.has_csrf_token else "✗" }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No login forms discovered.</p>
+    {% endif %}
+
+    <h3>Session Cookies</h3>
+    {% if report.authentication.session.cookies %}
+      <table>
+        <tr><th>Name</th><th>Session Cookie</th><th>Secure</th><th>HttpOnly</th><th>SameSite</th><th>Persistence</th></tr>
+        {% for cookie in report.authentication.session.cookies %}
+          <tr>
+            <td>{{ cookie.name }}</td>
+            <td>{{ "✓" if cookie.is_session_cookie else "✗" }}</td>
+            <td>{{ "✓" if cookie.secure else "✗" }}</td>
+            <td>{{ "✓" if cookie.http_only else "✗" }}</td>
+            <td>{{ cookie.same_site or "-" }}</td>
+            <td>{{ cookie.persistence }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No cookies observed.</p>
+    {% endif %}
+    <table>
+      <tr><th>Detected Authentication Methods</th><td>{{ report.authentication.session.auth_methods | default([]) | join(", ") or "None detected" }}</td></tr>
+    </table>
+
+    <h3>JWT Analysis</h3>
+    {% if report.authentication.jwt.detected %}
+      <table>
+        <tr><th>Token</th><th>Algorithm</th><th>Claims</th><th>Expiration</th><th>Issuer</th><th>Audience</th></tr>
+        {% for token in report.authentication.jwt.tokens %}
+          <tr>
+            <td class="code">{{ token.masked_token }}</td>
+            <td>{{ token.algorithm or "-" }}</td>
+            <td>{{ token.claims | join(", ") }}</td>
+            <td>{{ token.expiration or "-" }}</td>
+            <td>{{ token.issuer or "-" }}</td>
+            <td>{{ token.audience or "-" }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No JWT detected.</p>
+    {% endif %}
+
+    <h3>CSRF Protection</h3>
+    <table>
+      <tr><th>Protected</th><td>{{ report.authentication.csrf.protected }}</td></tr>
+      <tr><th>Hidden Token Forms</th><td>{{ report.authentication.csrf.hidden_token_forms | default([]) | length }}</td></tr>
+      <tr><th>Anti-CSRF Meta Tag</th><td>{{ report.authentication.csrf.meta_csrf_token_present }}</td></tr>
+      <tr><th>Anti-CSRF Header Hint</th><td>{{ report.authentication.csrf.anti_csrf_header_hint }}</td></tr>
+    </table>
+
+    <h3>MFA Indicators</h3>
+    <table>
+      <tr><th>Detected Methods</th><td>{{ report.authentication.mfa.detected_methods | default([]) | join(", ") or "None" }}</td></tr>
+    </table>
+
+    <h3>Password Policy (Passive)</h3>
+    <table>
+      <tr><th>Minimum Length</th><td>{{ report.authentication.password_policy.minimum_length or "Unknown" }}</td></tr>
+      <tr><th>Uppercase Required</th><td>{{ report.authentication.password_policy.uppercase_required }}</td></tr>
+      <tr><th>Special Character Required</th><td>{{ report.authentication.password_policy.special_character_required }}</td></tr>
+      <tr><th>Number Required</th><td>{{ report.authentication.password_policy.number_required }}</td></tr>
+    </table>
+  </div>
 </body>
 </html>
 """

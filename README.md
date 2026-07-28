@@ -207,6 +207,31 @@ Every scan (unless `--no-tech-fingerprint` or a profile that disables `modules.t
 
 Control it independently with `--tech-fingerprint`/`--no-tech-fingerprint`, or `modules.tech_fingerprint` in config.
 
+### Authentication & session security
+
+Every scan (unless `--no-auth-session` or a profile that disables `modules.auth_session`, e.g. `quick`/`network`) also analyzes authentication and session handling:
+
+- **Auth endpoint discovery**: probes `/login`, `/signin`, `/auth`, `/register`, `/signup`, `/logout`, `/signout`, `/forgot-password`, `/reset-password`, `/change-password`, `/recover-account`, `/profile`, `/account` and tags each as login/registration/logout/recovery/account
+- **Login forms**: parses forms on the homepage and any discovered login pages — method, action, username/password field names, remember-me checkbox, CSRF token field
+- **Session cookies**: Secure/HttpOnly/SameSite/Path/Domain/Expiration and session-vs-persistent classification, scoped to cookies identified as session cookies by name (a narrower, session-specific companion to the blanket cookie check in [Advanced web analysis](#advanced-web-analysis) — both can flag the same cookie under different finding types if both modules are enabled)
+- **Authentication method**: Bearer/Basic/Digest/API Key/OAuth/Cookie Session, from response headers and session-cookie presence
+- **JWT analysis**: finds JWTs in cookies/headers/HTML and structurally decodes the header + payload (never verifies or cracks the signature) — algorithm, claims, `exp`/`iss`/`aud`; the token itself is masked in reports
+- **CSRF protection**: hidden form token, anti-CSRF meta tag (`csrf-token`/`csrf-param`/`_token`), or an anti-CSRF header referenced in inline JS (`X-CSRF-Token`/`X-XSRF-Token`)
+- **MFA hints**: passive keyword scan for TOTP/authenticator app/SMS/email verification/security key mentions
+- **Password policy (passive)**: minimum length, uppercase/number/special-character requirements, read from password-input `minlength`/`pattern` attributes and nearby hint text
+
+| Finding | Risk |
+|---|---|
+| Session cookie missing Secure | High |
+| Session cookie missing HttpOnly | High |
+| Session cookie missing SameSite | Medium |
+| JWT uses `alg=none` | Critical |
+| JWT has no expiration claim | Medium |
+| No CSRF protection detected on a non-GET form | Medium |
+| MFA indicators detected | Info |
+
+Control it independently with `--auth-session`/`--no-auth-session`, or `modules.auth_session` in config.
+
 ## Development
 
 Install dev tooling (tests, lint, security scanners):
