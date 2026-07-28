@@ -104,5 +104,74 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
         story.append(Paragraph("No findings recorded.", styles["Normal"]))
     story.append(Spacer(1, 12))
 
+    web_analysis = report.get("web_analysis", {})
+    web_summary = {
+        "Cookies flagged": sum(
+            1
+            for cookie in web_analysis.get("cookies", {}).get("cookies", [])
+            if not cookie.get("secure") or not cookie.get("http_only")
+        ),
+        "CSP present": web_analysis.get("csp", {}).get("present", False),
+        "CSP issues": len(web_analysis.get("csp", {}).get("issues", [])),
+        "CORS reflects arbitrary origin": web_analysis.get("cors", {}).get(
+            "reflects_arbitrary_origin", False
+        ),
+        "Login forms found": web_analysis.get("forms", {}).get("login_forms_count", 0),
+        "Login endpoints found": len(web_analysis.get("forms", {}).get("login_pages", [])),
+        "Flagged HTML comments": web_analysis.get("html_comments", {}).get("flagged_count", 0),
+        "External domains": len(web_analysis.get("assets", {}).get("external_domains", [])),
+        "Favicon mmh3 hash": web_analysis.get("favicon", {}).get("mmh3_hash"),
+    }
+    web_table = Table(_build_table_data(web_summary), colWidths=[220, 280])
+    web_table.setStyle(
+        TableStyle(
+            [
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+            ]
+        )
+    )
+    story.append(Paragraph("Web Analysis Summary", styles["Heading2"]))
+    story.append(web_table)
+    story.append(Spacer(1, 12))
+
+    secret_summary = report.get("secret_discovery_summary", {})
+    secret_discovery = report.get("secret_discovery", {})
+    secret_table_data = [["Severity", "Count"]] + [
+        [level, str(secret_summary.get(level, 0))] for level in ("Critical", "High", "Medium", "Low")
+    ]
+    secret_table = Table(secret_table_data, colWidths=[220, 280])
+    secret_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+            ]
+        )
+    )
+    story.append(Paragraph("Secret Discovery", styles["Heading2"]))
+    story.append(secret_table)
+    story.append(Spacer(1, 6))
+
+    secret_detail = {
+        "Sensitive files accessible": secret_discovery.get("sensitive_files", {}).get("accessible_count", 0),
+        "Backup files accessible": secret_discovery.get("backups", {}).get("accessible_count", 0),
+        "Git exposure": secret_discovery.get("git_exposure", {}).get("exposed", False),
+        "Directory listings": secret_discovery.get("directory_listing", {}).get("listed_count", 0),
+        "Possible secrets/env vars found": secret_discovery.get("secrets", {}).get("match_count", 0),
+    }
+    secret_detail_table = Table(_build_table_data(secret_detail), colWidths=[220, 280])
+    secret_detail_table.setStyle(
+        TableStyle(
+            [
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+            ]
+        )
+    )
+    story.append(secret_detail_table)
+    story.append(Spacer(1, 12))
+
     doc.build(story)
     return output_path

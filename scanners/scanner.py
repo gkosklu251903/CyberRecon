@@ -11,6 +11,8 @@ from scanners.http_client import HTTPClient
 from scanners.network_discovery import NetworkDiscovery
 from scanners.parser import HTMLParser
 from scanners.port_scanner import PortScanner
+from scanners.secret_discovery import EMPTY_SECRET_DISCOVERY_REPORT, SecretDiscoveryEngine
+from scanners.web_analysis import EMPTY_WEB_ANALYSIS_REPORT, WebAnalysisEngine
 
 EMPTY_PORT_REPORT = {
     "ports": [],
@@ -43,6 +45,8 @@ class Scanner:
             wordlist_path=self.config.scanner.wordlist,
         )
         self.port_scanner = PortScanner(threads=self.config.scanner.threads)
+        self.web_analysis_engine = WebAnalysisEngine(self.client, threads=self.config.scanner.threads)
+        self.secret_discovery_engine = SecretDiscoveryEngine(self.client, threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
 
         self.plugin_manager: Optional[PluginManager] = plugin_manager
@@ -68,6 +72,16 @@ class Scanner:
             if self.config.modules.ports
             else dict(EMPTY_PORT_REPORT)
         )
+        web_analysis_report = (
+            self.web_analysis_engine.analyze(parser.soup, response.url, response)
+            if self.config.modules.web_analysis
+            else dict(EMPTY_WEB_ANALYSIS_REPORT)
+        )
+        secret_discovery_report = (
+            self.secret_discovery_engine.analyze(parser.soup, response.url, response.text)
+            if self.config.modules.secret_discovery
+            else dict(EMPTY_SECRET_DISCOVERY_REPORT)
+        )
 
         decision_report = self.decision_engine.evaluate(
             target,
@@ -76,6 +90,8 @@ class Scanner:
             network_report,
             content_report,
             port_report,
+            web_analysis_report,
+            secret_discovery_report,
         )
 
         plugin_results = self._run_plugins(target, response, ports, decision_report)
@@ -95,6 +111,8 @@ class Scanner:
             "network_report": network_report,
             "content_report": content_report,
             "port_report": port_report,
+            "web_analysis_report": web_analysis_report,
+            "secret_discovery_report": secret_discovery_report,
             "decision_report": decision_report,
             "plugin_results": plugin_results,
         }

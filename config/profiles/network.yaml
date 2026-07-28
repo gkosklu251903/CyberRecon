@@ -8,6 +8,8 @@ scanner:
 modules:
   ports: true
   content: false
+  web_analysis: false
+  secret_discovery: false
 
 reports:
   json: true

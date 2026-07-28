@@ -11,6 +11,8 @@ scanner:
 modules:
   ports: true
   content: true
+  web_analysis: true
+  secret_discovery: true
 
 reports:
   html: false

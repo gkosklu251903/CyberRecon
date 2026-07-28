@@ -119,6 +119,247 @@ HTML_TEMPLATE = """<!doctype html>
       <p>No technology indicators discovered.</p>
     {% endif %}
   </div>
+
+  <div class="section">
+    <h2>Meta Tags</h2>
+    <table>
+      <tr><th>Generator</th><td>{{ report.web_analysis.meta.generator or "-" }}</td></tr>
+      <tr><th>Author</th><td>{{ report.web_analysis.meta.author or "-" }}</td></tr>
+      <tr><th>Robots</th><td>{{ report.web_analysis.meta.robots or "-" }}</td></tr>
+      <tr><th>Viewport</th><td>{{ report.web_analysis.meta.viewport or "-" }}</td></tr>
+      <tr><th>Description</th><td>{{ report.web_analysis.meta.description or "-" }}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Cookies</h2>
+    {% if report.web_analysis.cookies.cookies %}
+      <table>
+        <tr><th>Name</th><th>Secure</th><th>HttpOnly</th><th>SameSite</th><th>Domain</th><th>Path</th></tr>
+        {% for cookie in report.web_analysis.cookies.cookies %}
+          <tr>
+            <td>{{ cookie.name }}</td>
+            <td>{{ "✓" if cookie.secure else "✗" }}</td>
+            <td>{{ "✓" if cookie.http_only else "✗" }}</td>
+            <td>{{ cookie.same_site or "-" }}</td>
+            <td>{{ cookie.domain or "-" }}</td>
+            <td>{{ cookie.path }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No cookies observed.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Content-Security-Policy</h2>
+    {% if report.web_analysis.csp.present %}
+      <table>
+        {% for name, values in report.web_analysis.csp.directives.items() %}
+          <tr><th>{{ name }}</th><td>{{ values | join(" ") }}</td></tr>
+        {% endfor %}
+      </table>
+      {% if report.web_analysis.csp.issues %}
+        <p><strong>Issues:</strong></p>
+        <ul>
+          {% for issue in report.web_analysis.csp.issues %}
+            <li>{{ issue }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% else %}
+      <p>No Content-Security-Policy header present.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>CORS Configuration</h2>
+    <table>
+      <tr><th>Access-Control-Allow-Origin</th><td>{{ report.web_analysis.cors.access_control_allow_origin or "-" }}</td></tr>
+      <tr><th>Access-Control-Allow-Headers</th><td>{{ report.web_analysis.cors.access_control_allow_headers or "-" }}</td></tr>
+      <tr><th>Access-Control-Allow-Methods</th><td>{{ report.web_analysis.cors.access_control_allow_methods or "-" }}</td></tr>
+      <tr><th>Allow-Credentials</th><td>{{ report.web_analysis.cors.access_control_allow_credentials }}</td></tr>
+      <tr><th>Reflects Arbitrary Origin</th><td>{{ report.web_analysis.cors.reflects_arbitrary_origin }}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Redirect Chain</h2>
+    {% if report.web_analysis.redirects.chain %}
+      <table>
+        <tr><th>#</th><th>URL</th><th>Status</th></tr>
+        {% for hop in report.web_analysis.redirects.chain %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ hop.url }}</td>
+            <td>{{ hop.status_code }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No redirects observed.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Forms &amp; Login Pages</h2>
+    {% if report.web_analysis.forms.forms %}
+      <table>
+        <tr><th>Method</th><th>Action</th><th>Inputs</th><th>Password Field</th><th>Login Form</th></tr>
+        {% for form in report.web_analysis.forms.forms %}
+          <tr>
+            <td>{{ form.method }}</td>
+            <td>{{ form.action }}</td>
+            <td>{{ form.input_count }}</td>
+            <td>{{ "✓" if form.has_password_field else "✗" }}</td>
+            <td>{{ "✓" if form.is_login_form else "✗" }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No forms discovered.</p>
+    {% endif %}
+    {% if report.web_analysis.forms.login_pages %}
+      <p><strong>Discovered login endpoints:</strong></p>
+      <ul>
+        {% for page in report.web_analysis.forms.login_pages %}
+          <li>{{ page.path }} ({{ page.status_code }})</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>HTML Comments</h2>
+    {% if report.web_analysis.html_comments.comments %}
+      <table>
+        <tr><th>Comment</th><th>Flagged</th><th>Keywords</th></tr>
+        {% for comment in report.web_analysis.html_comments.comments %}
+          <tr>
+            <td class="code">{{ comment.text }}</td>
+            <td>{{ "✓" if comment.flagged else "-" }}</td>
+            <td>{{ comment.keywords | join(", ") }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No HTML comments found.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>JavaScript</h2>
+    <table>
+      <tr><th>Inline Scripts</th><td>{{ report.web_analysis.javascript.inline_count }}</td></tr>
+      <tr><th>External Scripts</th><td>{{ (report.web_analysis.javascript.internal | default([]) | length) + (report.web_analysis.javascript.external | default([]) | length) }}</td></tr>
+      <tr><th>Minified</th><td>{{ report.web_analysis.javascript.minified_count }}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Assets &amp; External Domains</h2>
+    <table>
+      <tr><th>CSS</th><td>{{ report.web_analysis.assets.assets.css | default([]) | length }}</td></tr>
+      <tr><th>JS</th><td>{{ report.web_analysis.assets.assets.js | default([]) | length }}</td></tr>
+      <tr><th>Images</th><td>{{ report.web_analysis.assets.assets.images | default([]) | length }}</td></tr>
+      <tr><th>Fonts</th><td>{{ report.web_analysis.assets.assets.fonts | default([]) | length }}</td></tr>
+      <tr><th>External Domains</th><td>{{ report.web_analysis.assets.external_domains | default([]) | join(", ") }}</td></tr>
+      <tr><th>Known Services</th><td>{{ report.web_analysis.assets.known_services | default([]) | join(", ") }}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Favicon</h2>
+    <table>
+      <tr><th>Found</th><td>{{ report.web_analysis.favicon.found }}</td></tr>
+      <tr><th>URL</th><td>{{ report.web_analysis.favicon.url or "-" }}</td></tr>
+      <tr><th>Size</th><td>{{ report.web_analysis.favicon.size_bytes or "-" }}</td></tr>
+      <tr><th>mmh3 Hash</th><td>{{ report.web_analysis.favicon.mmh3_hash if report.web_analysis.favicon.mmh3_hash is not none else "-" }}</td></tr>
+      <tr><th>SHA-256</th><td>{{ report.web_analysis.favicon.sha256 or "-" }}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Robots &amp; Sitemap</h2>
+    <table>
+      <tr><th>robots.txt found</th><td>{{ report.robots.found }}</td></tr>
+      <tr><th>Disallowed paths</th><td>{{ report.robots.disallow | default([]) | length }}</td></tr>
+      <tr><th>sitemap.xml found</th><td>{{ report.sitemap.found }}</td></tr>
+      <tr><th>URLs in sitemap</th><td>{{ report.sitemap.urls | default([]) | length }}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Secret Discovery</h2>
+    <table>
+      <tr><th>Critical</th><td>{{ report.secret_discovery_summary.Critical | default(0) }}</td></tr>
+      <tr><th>High</th><td>{{ report.secret_discovery_summary.High | default(0) }}</td></tr>
+      <tr><th>Medium</th><td>{{ report.secret_discovery_summary.Medium | default(0) }}</td></tr>
+      <tr><th>Low</th><td>{{ report.secret_discovery_summary.Low | default(0) }}</td></tr>
+    </table>
+
+    <h3>Sensitive Files</h3>
+    {% set accessible_sensitive = report.secret_discovery.sensitive_files.files | default([]) | selectattr("accessible") | list %}
+    {% if accessible_sensitive %}
+      <table>
+        <tr><th>Path</th><th>Status</th><th>URL</th></tr>
+        {% for file in accessible_sensitive %}
+          <tr><td>{{ file.path }}</td><td>{{ file.status_code }}</td><td>{{ file.url }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No accessible sensitive files found.</p>
+    {% endif %}
+
+    <h3>Backup Files</h3>
+    {% set accessible_backups = report.secret_discovery.backups.files | default([]) | selectattr("accessible") | list %}
+    {% if accessible_backups %}
+      <table>
+        <tr><th>Path</th><th>Status</th><th>URL</th></tr>
+        {% for file in accessible_backups %}
+          <tr><td>{{ file.path }}</td><td>{{ file.status_code }}</td><td>{{ file.url }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No accessible backup files found.</p>
+    {% endif %}
+
+    <h3>Git Exposure</h3>
+    <table>
+      <tr><th>Exposed</th><td>{{ report.secret_discovery.git_exposure.exposed | default(false) }}</td></tr>
+    </table>
+
+    <h3>Directory Listing</h3>
+    {% set listed_dirs = report.secret_discovery.directory_listing.directories | default([]) | selectattr("listing_detected") | list %}
+    {% if listed_dirs %}
+      <table>
+        <tr><th>Path</th><th>URL</th></tr>
+        {% for dir in listed_dirs %}
+          <tr><td>{{ dir.path }}</td><td>{{ dir.url }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No directory listings detected.</p>
+    {% endif %}
+
+    <h3>Possible Secrets &amp; Environment Variables</h3>
+    {% if report.secret_discovery.secrets.matches %}
+      <table>
+        <tr><th>Kind</th><th>Masked Value</th><th>Confidence</th><th>Source</th></tr>
+        {% for match in report.secret_discovery.secrets.matches %}
+          <tr>
+            <td>{{ match.kind }}</td>
+            <td class="code">{{ match.masked_value }}</td>
+            <td>{{ match.confidence }}</td>
+            <td>{{ match.source }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No possible secrets or environment variable exposure detected.</p>
+    {% endif %}
+  </div>
 </body>
 </html>
 """

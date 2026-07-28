@@ -31,29 +31,47 @@ class DecisionEngine:
         network_payload: Dict[str, Any],
         content_payload: Dict[str, Any],
         service_payload: Dict[str, Any] | None = None,
+        web_analysis_payload: Dict[str, Any] | None = None,
+        secret_discovery_payload: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
         header_score = headers_payload.get("total_risk_score", 0)
         tech_score = tech_payload.get("total_risk_score", 0)
         network_score = network_payload.get("total_risk_score", 0)
         content_score = content_payload.get("total_risk_score", 0)
         service_score = service_payload.get("total_risk_score", 0) if service_payload else 0
-        total_score = header_score + tech_score + network_score + content_score + service_score
-
-        owasp_top10 = self._merge_unique(
-            headers_payload.get("owasp_top10", []),
-            self._aggregate_owasp(tech_payload.get("technology_findings", [])),
-            network_payload.get("owasp_top10", []),
-            content_payload.get("owasp_top10", []),
+        web_analysis_score = web_analysis_payload.get("total_risk_score", 0) if web_analysis_payload else 0
+        secret_discovery_score = (
+            secret_discovery_payload.get("total_risk_score", 0) if secret_discovery_payload else 0
         )
-
-        mitre_techniques = self._aggregate_mitre(tech_payload.get("technology_findings", []))
+        total_score = (
+            header_score
+            + tech_score
+            + network_score
+            + content_score
+            + service_score
+            + web_analysis_score
+            + secret_discovery_score
+        )
 
         findings = self._collect_findings(
             headers_payload,
             network_payload,
             content_payload,
             service_payload,
+            web_analysis_payload,
+            secret_discovery_payload,
         )
+
+        owasp_top10 = self._merge_unique(
+            headers_payload.get("owasp_top10", []),
+            self._aggregate_owasp(tech_payload.get("technology_findings", [])),
+            network_payload.get("owasp_top10", []),
+            content_payload.get("owasp_top10", []),
+            [item for finding in findings for item in finding.owasp_top10],
+        )
+
+        mitre_techniques = self._aggregate_mitre(tech_payload.get("technology_findings", []))
+        mitre_techniques.update(item for finding in findings for item in finding.mitre_techniques)
 
         risk_summary = self.risk_engine.score_findings(findings)
         intelligence = self.risk_engine.build_intelligence(findings)
@@ -72,6 +90,8 @@ class DecisionEngine:
             network_payload,
             content_payload,
             service_payload,
+            web_analysis_payload,
+            secret_discovery_payload,
         )
         next_steps = []
         if service_payload:
@@ -86,6 +106,8 @@ class DecisionEngine:
             "network_score": network_score,
             "content_score": content_score,
             "service_score": service_score,
+            "web_analysis_score": web_analysis_score,
+            "secret_discovery_score": secret_discovery_score,
             "total_risk_score": total_score,
             "risk_level": self.get_risk_level(total_score),
             "owasp_top10": sorted(owasp_top10),
@@ -102,6 +124,8 @@ class DecisionEngine:
                 "network_payload": network_payload,
                 "content_payload": content_payload,
                 "service_payload": service_payload,
+                "web_analysis_payload": web_analysis_payload,
+                "secret_discovery_payload": secret_discovery_payload,
                 "summary": {
                     "total_risk_score": total_score,
                     "risk_level": self.get_risk_level(total_score),
@@ -125,6 +149,8 @@ class DecisionEngine:
         network_payload: Dict[str, Any],
         content_payload: Dict[str, Any],
         service_payload: Dict[str, Any] | None = None,
+        web_analysis_payload: Dict[str, Any] | None = None,
+        secret_discovery_payload: Dict[str, Any] | None = None,
     ) -> List[Finding]:
         findings: List[Finding] = []
 
@@ -185,6 +211,38 @@ class DecisionEngine:
                 )
             )
 
+        findings.extend(self._findings_from_raw(web_analysis_payload, "WebAnalysis Finding", "WebAnalysis"))
+        findings.extend(
+            self._findings_from_raw(secret_discovery_payload, "Secret Discovery Finding", "SecretDiscovery")
+        )
+
+        return findings
+
+    def _findings_from_raw(
+        self,
+        payload: Dict[str, Any] | None,
+        default_title: str,
+        default_category: str,
+    ) -> List[Finding]:
+        if not payload:
+            return []
+
+        findings: List[Finding] = []
+        for raw in payload.get("decision_payload", {}).get("findings", []):
+            findings.append(
+                Finding(
+                    title=raw.get("title", raw.get("type", default_title)),
+                    description=raw.get("description", ""),
+                    severity=raw.get("severity", "Medium"),
+                    risk_score=raw.get("risk_score", 0),
+                    owasp_top10=self.mappings.get_owasp_for_webfinding(raw.get("type", "")),
+                    mitre_techniques=self.mappings.get_mitre_for_webfinding(raw.get("type", "")),
+                    recommendation=raw.get("recommendation", ""),
+                    confidence=raw.get("confidence", 70),
+                    category=raw.get("category", default_category),
+                    metadata=raw.get("metadata", {}),
+                )
+            )
         return findings
 
     def _merge_unique(self, *lists: List[str]) -> Set[str]:
@@ -212,6 +270,8 @@ class DecisionEngine:
         network_payload: Dict[str, Any],
         content_payload: Dict[str, Any],
         service_payload: Dict[str, Any] | None = None,
+        web_analysis_payload: Dict[str, Any] | None = None,
+        secret_discovery_payload: Dict[str, Any] | None = None,
     ) -> List[str]:
         recommendations = []
         recommendations.extend(headers_payload.get("recommendations", []))
@@ -227,6 +287,10 @@ class DecisionEngine:
             recommendations.extend(
                 self.service_rules.build_recommendations(service_payload.get("service_findings", []))
             )
+        if web_analysis_payload:
+            recommendations.extend(web_analysis_payload.get("recommendations", []))
+        if secret_discovery_payload:
+            recommendations.extend(secret_discovery_payload.get("recommendations", []))
 
         return list(dict.fromkeys(recommendations))
 

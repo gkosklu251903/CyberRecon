@@ -113,6 +113,18 @@ def scan(
         "--content-scan/--no-content-scan",
         help="Enable/disable the content discovery module (default: from config/profile).",
     ),
+    web_analysis_scan: Optional[bool] = typer.Option(
+        None,
+        "--web-analysis/--no-web-analysis",
+        help="Enable/disable the advanced web analysis module (JS, cookies, CSP, CORS, "
+        "forms, etc.; default: from config/profile).",
+    ),
+    secret_discovery_scan: Optional[bool] = typer.Option(
+        None,
+        "--secret-discovery/--no-secret-discovery",
+        help="Enable/disable the secret discovery module (sensitive files, backups, git "
+        "exposure, directory listing, secret scanning; default: from config/profile).",
+    ),
     no_plugins: bool = typer.Option(
         False,
         "--no-plugins",
@@ -149,6 +161,8 @@ def scan(
     _set("scanner", "wordlist", wordlist)
     _set("modules", "ports", ports_scan)
     _set("modules", "content", content_scan)
+    _set("modules", "web_analysis", web_analysis_scan)
+    _set("modules", "secret_discovery", secret_discovery_scan)
     _set("multi_target", "threads", task_threads)
     _set("multi_target", "retries", task_retries)
     _set("multi_target", "timeout", task_timeout)
@@ -231,6 +245,8 @@ def scan(
             "network": result["network_report"],
             "content": result["content_report"],
             "ports": result["port_report"],
+            "web_analysis": result["web_analysis_report"],
+            "secret_discovery": result["secret_discovery_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -269,6 +285,9 @@ def scan(
     for tech in result["technology_report"]["technologies"]:
         tech_table.add_row(tech["name"], tech["category"], str(tech["confidence"]))
     console.print(tech_table)
+
+    _print_web_analysis_tables(result.get("web_analysis_report", {}))
+    _print_secret_discovery_tables(result.get("secret_discovery_report", {}))
 
     network = result["network_report"]
     dns_table = Table(title="DNS Information")
@@ -315,6 +334,8 @@ def scan(
     summary_table.add_row("Network Risk", str(decision["network_score"]))
     summary_table.add_row("Content Risk", str(decision.get("content_score", 0)))
     summary_table.add_row("Service Risk", str(decision.get("service_score", 0)))
+    summary_table.add_row("Web Analysis Risk", str(decision.get("web_analysis_score", 0)))
+    summary_table.add_row("Secret Discovery Risk", str(decision.get("secret_discovery_score", 0)))
     summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
     summary_table.add_row("Risk Level", decision["risk_level"])
     summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
@@ -346,6 +367,192 @@ def scan(
         console.print("\n[bold]Recommendations[/bold]")
         for recommendation in decision["recommendations"]:
             console.print(f"• {recommendation}")
+
+
+def _print_web_analysis_tables(web_analysis: dict[str, Any]) -> None:
+    if not web_analysis:
+        return
+
+    meta = web_analysis.get("meta", {})
+    if any(meta.values()):
+        meta_table = Table(title="Meta Tags")
+        meta_table.add_column("Field")
+        meta_table.add_column("Value")
+        for field_name in ("generator", "author", "robots", "viewport", "description"):
+            meta_table.add_row(field_name.capitalize(), meta.get(field_name) or "-")
+        console.print(meta_table)
+
+    cookies = web_analysis.get("cookies", {}).get("cookies", [])
+    if cookies:
+        cookie_table = Table(title="Cookies")
+        cookie_table.add_column("Name")
+        cookie_table.add_column("Secure")
+        cookie_table.add_column("HttpOnly")
+        cookie_table.add_column("SameSite")
+        for cookie in cookies:
+            cookie_table.add_row(
+                cookie["name"],
+                "✓" if cookie["secure"] else "✗",
+                "✓" if cookie["http_only"] else "✗",
+                cookie.get("same_site") or "-",
+            )
+        console.print(cookie_table)
+
+    csp = web_analysis.get("csp", {})
+    csp_table = Table(title="Content-Security-Policy")
+    csp_table.add_column("Field")
+    csp_table.add_column("Value")
+    csp_table.add_row("Present", "Yes" if csp.get("present") else "No")
+    if csp.get("issues"):
+        csp_table.add_row("Issues", "; ".join(csp["issues"]))
+    console.print(csp_table)
+
+    cors = web_analysis.get("cors", {})
+    cors_table = Table(title="CORS Configuration")
+    cors_table.add_column("Field")
+    cors_table.add_column("Value")
+    cors_table.add_row("Access-Control-Allow-Origin", cors.get("access_control_allow_origin") or "-")
+    cors_table.add_row("Allow-Credentials", str(cors.get("access_control_allow_credentials")))
+    cors_table.add_row("Reflects Arbitrary Origin", str(cors.get("reflects_arbitrary_origin")))
+    console.print(cors_table)
+
+    redirects = web_analysis.get("redirects", {})
+    if redirects.get("hops"):
+        redirect_table = Table(title="Redirect Chain")
+        redirect_table.add_column("#")
+        redirect_table.add_column("URL")
+        redirect_table.add_column("Status")
+        for index, hop in enumerate(redirects.get("chain", []), start=1):
+            redirect_table.add_row(str(index), hop["url"], str(hop["status_code"]))
+        console.print(redirect_table)
+
+    forms_payload = web_analysis.get("forms", {})
+    forms = forms_payload.get("forms", [])
+    if forms:
+        form_table = Table(title="Forms")
+        form_table.add_column("Method")
+        form_table.add_column("Action")
+        form_table.add_column("Password Field")
+        form_table.add_column("Login Form")
+        for form in forms:
+            form_table.add_row(
+                form["method"],
+                form["action"],
+                "✓" if form["has_password_field"] else "✗",
+                "✓" if form["is_login_form"] else "✗",
+            )
+        console.print(form_table)
+
+    login_pages = forms_payload.get("login_pages", [])
+    if login_pages:
+        login_table = Table(title="Discovered Login Endpoints")
+        login_table.add_column("Path")
+        login_table.add_column("Status")
+        for page in login_pages:
+            login_table.add_row(page["path"], str(page["status_code"]))
+        console.print(login_table)
+
+    comments = web_analysis.get("html_comments", {}).get("comments", [])
+    flagged_comments = [c for c in comments if c["flagged"]]
+    if flagged_comments:
+        comment_table = Table(title="Flagged HTML Comments")
+        comment_table.add_column("Comment")
+        comment_table.add_column("Keywords")
+        for comment in flagged_comments:
+            comment_table.add_row(comment["text"][:80], ", ".join(comment["keywords"]))
+        console.print(comment_table)
+
+    js = web_analysis.get("javascript", {})
+    js_table = Table(title="JavaScript")
+    js_table.add_column("Metric")
+    js_table.add_column("Value")
+    js_table.add_row("Inline Scripts", str(js.get("inline_count", 0)))
+    js_table.add_row("External Scripts", str(len(js.get("internal", [])) + len(js.get("external", []))))
+    js_table.add_row("Minified", str(js.get("minified_count", 0)))
+    console.print(js_table)
+
+    assets = web_analysis.get("assets", {})
+    if assets.get("external_domains"):
+        domain_table = Table(title="External Domains")
+        domain_table.add_column("Domain")
+        for domain in assets["external_domains"]:
+            domain_table.add_row(domain)
+        console.print(domain_table)
+
+    favicon = web_analysis.get("favicon", {})
+    if favicon.get("found"):
+        favicon_table = Table(title="Favicon")
+        favicon_table.add_column("Field")
+        favicon_table.add_column("Value")
+        favicon_table.add_row("URL", favicon.get("url") or "-")
+        favicon_table.add_row("mmh3 Hash", str(favicon.get("mmh3_hash")))
+        favicon_table.add_row("SHA-256", favicon.get("sha256") or "-")
+        console.print(favicon_table)
+
+
+def _print_secret_discovery_tables(secret_discovery: dict[str, Any]) -> None:
+    if not secret_discovery:
+        return
+
+    findings = secret_discovery.get("decision_payload", {}).get("findings", [])
+    if findings:
+        severity_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+        for finding in findings:
+            if finding.get("severity") in severity_counts:
+                severity_counts[finding["severity"]] += 1
+        severity_table = Table(title="Secret Discovery")
+        severity_table.add_column("Severity")
+        severity_table.add_column("Count")
+        for level, count in severity_counts.items():
+            severity_table.add_row(level, str(count))
+        console.print(severity_table)
+
+    sensitive_files = [
+        item for item in secret_discovery.get("sensitive_files", {}).get("files", []) if item["accessible"]
+    ]
+    if sensitive_files:
+        sensitive_table = Table(title="Sensitive Files")
+        sensitive_table.add_column("Path")
+        sensitive_table.add_column("Status")
+        for item in sensitive_files:
+            sensitive_table.add_row(item["path"], str(item["status_code"]))
+        console.print(sensitive_table)
+
+    backups = [item for item in secret_discovery.get("backups", {}).get("files", []) if item["accessible"]]
+    if backups:
+        backup_table = Table(title="Backup Files")
+        backup_table.add_column("Path")
+        backup_table.add_column("Status")
+        for item in backups:
+            backup_table.add_row(item["path"], str(item["status_code"]))
+        console.print(backup_table)
+
+    git_exposure = secret_discovery.get("git_exposure", {})
+    if git_exposure.get("exposed"):
+        console.print("[red]Possible Git repository exposure detected (see report for details).[/red]")
+
+    listed_dirs = [
+        item
+        for item in secret_discovery.get("directory_listing", {}).get("directories", [])
+        if item["listing_detected"]
+    ]
+    if listed_dirs:
+        dir_table = Table(title="Directory Listing")
+        dir_table.add_column("Path")
+        for item in listed_dirs:
+            dir_table.add_row(item["path"])
+        console.print(dir_table)
+
+    matches = secret_discovery.get("secrets", {}).get("matches", [])
+    if matches:
+        secret_table = Table(title="Possible Secrets & Environment Variables")
+        secret_table.add_column("Kind")
+        secret_table.add_column("Masked Value")
+        secret_table.add_column("Confidence")
+        secret_table.add_column("Source")
+        for match in matches:
+            secret_table.add_row(match["kind"], match["masked_value"], match["confidence"], match["source"])
+        console.print(secret_table)
 
 
 def _scan_multi_target(

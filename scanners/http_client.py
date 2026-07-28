@@ -30,11 +30,13 @@ class HTTPClient:
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
 
-    def get(self, url: str):
+    def get(self, url: str, headers: dict | None = None):
 
         start = time.perf_counter()
 
-        response = self.session.get(url, timeout=self.timeout, allow_redirects=True, verify=True)
+        response = self.session.get(
+            url, timeout=self.timeout, allow_redirects=True, verify=True, headers=headers
+        )
 
         elapsed = time.perf_counter() - start
 

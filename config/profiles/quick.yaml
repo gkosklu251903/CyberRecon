@@ -9,3 +9,5 @@ scanner:
 modules:
   ports: false
   content: false
+  web_analysis: false
+  secret_discovery: false

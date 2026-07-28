@@ -119,6 +119,46 @@ python cyberrecon.py scan example.com --wordlist wordlists/ctf.txt
 
 Built-in lists live in [wordlists/](wordlists/): `small.txt`, `common.txt`, `large.txt`, `ctf.txt`. Point `--wordlist` (or `scanner.wordlist` in a profile/config file) at any of these or your own file — one path per line, `#` for comments.
 
+### Advanced web analysis
+
+Every scan (unless `--no-web-analysis` or a profile that disables `modules.web_analysis`, e.g. `quick`/`network`) also runs a page-level analysis pass:
+
+- **JavaScript**: inline vs. internal/external scripts, minified detection, file sizes, mixed-content (HTTP-on-HTTPS) scripts
+- **HTML comments**: flags comments leaking debug/staging info or credentials
+- **Meta tags**: generator, author, robots, viewport, description
+- **Forms & login pages**: method/action/input count/password fields/CSRF token presence, plus active probes for common login endpoints (`/login`, `/admin`, `/auth`, ...)
+- **Cookies**: Secure/HttpOnly/SameSite/Domain/Path per cookie
+- **CORS**: reads `Access-Control-Allow-*` headers and actively probes for reflected-origin misconfiguration
+- **CSP**: directive-by-directive parsing (not just presence) — flags wildcards, `unsafe-inline`/`unsafe-eval`, missing `object-src`/`frame-ancestors`
+- **Redirect chain**: every hop from the original request to the final response
+- **Assets & external domains**: CSS/JS/images/fonts, and which third-party domains (Google Fonts, Cloudflare, cdnjs, ...) they're served from
+- **Favicon**: size + `mmh3`/SHA-256 hashes (Shodan-style fingerprinting)
+
+Findings from this pass (weak CSP, missing cookie flags, CORS misconfiguration, cleartext login forms, ...) feed into the overall risk score and `findings` list alongside header/port/content findings. Control it independently with `--web-analysis`/`--no-web-analysis`, or `modules.web_analysis` in config.
+
+### Secret discovery
+
+Every scan (unless `--no-secret-discovery` or a profile that disables `modules.secret_discovery`, e.g. `quick`/`network`) also probes for accidentally-exposed secrets:
+
+- **Sensitive files**: `.env`, `.env.local`, `credentials.json`, `secrets.yml`, `id_rsa`, `database.sql`, `config.php.bak`, ... — reports path + HTTP status for anything accessible
+- **Backup files**: `.zip`, `.tar`, `.gz`, `.bak`, `.old`, `.orig` naming patterns
+- **Git exposure**: checks `/.git/HEAD` and `/.git/config` — reported conservatively as a *possible* configuration issue, not an assumed full repo dump
+- **Directory listing**: autoindex ("Index of /") signatures on common directories
+- **Config file classification**: type + risk level for everything the above two found
+- **Secret scanner**: regex-based detection of API keys, JWTs, OAuth client IDs, webhook URLs, cloud storage endpoints, and private-key blocks in the page HTML and same-host JavaScript files, plus environment-variable-name exposure (`DB_HOST`, `API_KEY`, `SECRET_KEY`, ...) and debug-output signatures — every matched value is **masked** in reports (e.g. `sk_live_****************`), never shown in full
+
+Each finding gets a confidence level (High/Medium/Low) and severity mapped per the risk table below, feeding into the overall risk score alongside every other module's findings:
+
+| Finding | Risk |
+|---|---|
+| `.env` (or equivalent) accessible | Critical |
+| Backup file exposed | High |
+| Git exposure | Critical |
+| Directory listing | Medium |
+| Debug information exposed | Medium |
+
+Control it independently with `--secret-discovery`/`--no-secret-discovery`, or `modules.secret_discovery` in config.
+
 ## Development
 
 Install dev tooling (tests, lint, security scanners):

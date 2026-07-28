@@ -3,6 +3,23 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 
+def extract_meta_info(soup) -> Dict[str, Optional[str]]:
+    """Extracts common <meta> tag values: generator, author, robots, viewport, description."""
+
+    def _meta(name: str) -> Optional[str]:
+        tag = soup.find("meta", attrs={"name": lambda value: value and value.lower() == name})
+        content = tag.get("content") if tag else None
+        return content.strip() if content else None
+
+    return {
+        "generator": _meta("generator"),
+        "author": _meta("author"),
+        "robots": _meta("robots"),
+        "viewport": _meta("viewport"),
+        "description": _meta("description"),
+    }
+
+
 @dataclass
 class TechFinding:
     name: str

@@ -41,6 +41,8 @@ class ScannerSettings:
 class ModulesSettings:
     ports: bool = True
     content: bool = True
+    web_analysis: bool = True
+    secret_discovery: bool = True
 
 
 @dataclass
@@ -196,6 +198,10 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
     modules = ModulesSettings(
         ports=_coerce(modules_raw, "ports", bool, True, warnings, "modules.ports"),
         content=_coerce(modules_raw, "content", bool, True, warnings, "modules.content"),
+        web_analysis=_coerce(modules_raw, "web_analysis", bool, True, warnings, "modules.web_analysis"),
+        secret_discovery=_coerce(
+            modules_raw, "secret_discovery", bool, True, warnings, "modules.secret_discovery"
+        ),
     )
 
     reports = ReportsSettings(

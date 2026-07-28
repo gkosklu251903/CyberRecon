@@ -1,7 +1,21 @@
 from typing import Any, Dict
 
+SEVERITY_LEVELS = ("Critical", "High", "Medium", "Low")
+
+
+def _severity_counts(findings: list) -> Dict[str, int]:
+    counts = {level: 0 for level in SEVERITY_LEVELS}
+    for finding in findings:
+        severity = finding.get("severity")
+        if severity in counts:
+            counts[severity] += 1
+    return counts
+
 
 def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
+    secret_discovery_report = scan_result.get("secret_discovery_report", {})
+    secret_findings = secret_discovery_report.get("decision_payload", {}).get("findings", [])
+
     return {
         "target": scan_result["target"],
         "url": str(scan_result["url"]),
@@ -25,5 +39,10 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         "owasp": scan_result["decision_report"].get("owasp_top10", []),
         "mitre": scan_result["decision_report"].get("mitre_techniques", []),
         "asset_summary": scan_result["decision_report"].get("asset_summary", {}),
+        "robots": scan_result.get("content_report", {}).get("robots", {}),
+        "sitemap": scan_result.get("content_report", {}).get("sitemap", {}),
+        "web_analysis": scan_result.get("web_analysis_report", {}),
+        "secret_discovery": secret_discovery_report,
+        "secret_discovery_summary": _severity_counts(secret_findings),
         "decision": scan_result["decision_report"],
     }
