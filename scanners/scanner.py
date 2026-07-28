@@ -13,6 +13,7 @@ from scanners.network_discovery import NetworkDiscovery
 from scanners.parser import HTMLParser
 from scanners.port_scanner import PortScanner
 from scanners.secret_discovery import EMPTY_SECRET_DISCOVERY_REPORT, SecretDiscoveryEngine
+from scanners.tech_fingerprint import EMPTY_TECH_FINGERPRINT_REPORT, TechFingerprintEngine
 from scanners.web_analysis import EMPTY_WEB_ANALYSIS_REPORT, WebAnalysisEngine
 
 EMPTY_PORT_REPORT = {
@@ -49,6 +50,7 @@ class Scanner:
         self.web_analysis_engine = WebAnalysisEngine(self.client, threads=self.config.scanner.threads)
         self.secret_discovery_engine = SecretDiscoveryEngine(self.client, threads=self.config.scanner.threads)
         self.api_analysis_engine = ApiAnalysisEngine(self.client, threads=self.config.scanner.threads)
+        self.tech_fingerprint_engine = TechFingerprintEngine(self.client, threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
 
         self.plugin_manager: Optional[PluginManager] = plugin_manager
@@ -89,6 +91,11 @@ class Scanner:
             if self.config.modules.api_discovery
             else dict(EMPTY_API_ANALYSIS_REPORT)
         )
+        tech_fingerprint_report = (
+            self.tech_fingerprint_engine.analyze(response.url, response, parser.soup)
+            if self.config.modules.tech_fingerprint
+            else dict(EMPTY_TECH_FINGERPRINT_REPORT)
+        )
 
         decision_report = self.decision_engine.evaluate(
             target,
@@ -100,6 +107,7 @@ class Scanner:
             web_analysis_report,
             secret_discovery_report,
             api_report,
+            tech_fingerprint_report,
         )
 
         plugin_results = self._run_plugins(target, response, ports, decision_report)
@@ -122,6 +130,7 @@ class Scanner:
             "web_analysis_report": web_analysis_report,
             "secret_discovery_report": secret_discovery_report,
             "api_report": api_report,
+            "tech_fingerprint_report": tech_fingerprint_report,
             "decision_report": decision_report,
             "plugin_results": plugin_results,
         }

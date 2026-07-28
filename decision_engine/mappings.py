@@ -65,6 +65,16 @@ class Mappings:
             "A07:2021-Identification and Authentication Failures",
         ],
         "missing_rate_limit_headers": ["A04:2021-Insecure Design"],
+        "cms_eol_version": ["A06:2021-Vulnerable and Outdated Components"],
+        "cms_outdated_version": ["A06:2021-Vulnerable and Outdated Components"],
+        "backend_framework_outdated_version": ["A06:2021-Vulnerable and Outdated Components"],
+        "backend_framework_disclosure": ["A05:2021-Security Misconfiguration"],
+        "server_outdated_version": ["A06:2021-Vulnerable and Outdated Components"],
+        "server_version_disclosure": ["A05:2021-Security Misconfiguration"],
+        "database_error_disclosure": [
+            "A05:2021-Security Misconfiguration",
+            "A03:2021-Injection",
+        ],
     }
 
     WEBFINDING_TO_MITRE = {
@@ -85,6 +95,13 @@ class Mappings:
         "graphql_introspection_enabled": ["T1590"],
         "state_changing_method_allowed": ["T1190"],
         "missing_authentication": ["T1190"],
+        "cms_eol_version": ["T1190"],
+        "cms_outdated_version": ["T1190"],
+        "backend_framework_outdated_version": ["T1190"],
+        "backend_framework_disclosure": ["T1592"],
+        "server_outdated_version": ["T1190"],
+        "server_version_disclosure": ["T1592"],
+        "database_error_disclosure": ["T1590"],
     }
 
     def get_owasp_for_service(self, service_name: str) -> List[str]:

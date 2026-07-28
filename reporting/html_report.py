@@ -456,6 +456,84 @@ HTML_TEMPLATE = """<!doctype html>
       <p>No JSON responses analyzed.</p>
     {% endif %}
   </div>
+
+  <div class="section">
+    <h2>CMS &amp; Framework Fingerprint</h2>
+    <table>
+      <tr><th>Fingerprint Risk Score</th><td>{{ report.tech_fingerprint.risk.total_risk_score | default(0) }}</td></tr>
+    </table>
+
+    <h3>CMS</h3>
+    {% if report.tech_fingerprint.cms.detected %}
+      <table>
+        <tr><th>Name</th><td>{{ report.tech_fingerprint.cms.detected }}</td></tr>
+        <tr><th>Version</th><td>{{ report.tech_fingerprint.cms.version or "Unknown" }}</td></tr>
+        <tr><th>Version Status</th><td>{{ report.tech_fingerprint.cms.version_status or "-" }}</td></tr>
+        <tr><th>Confidence</th><td>{{ report.tech_fingerprint.cms.confidence }}%</td></tr>
+      </table>
+    {% else %}
+      <p>No CMS detected.</p>
+    {% endif %}
+
+    <h3>Backend Framework</h3>
+    {% if report.tech_fingerprint.backend.detected %}
+      <table>
+        <tr><th>Name</th><td>{{ report.tech_fingerprint.backend.detected }}</td></tr>
+        <tr><th>Version</th><td>{{ report.tech_fingerprint.backend.version or "Unknown" }}</td></tr>
+        <tr><th>Version Status</th><td>{{ report.tech_fingerprint.backend.version_status or "-" }}</td></tr>
+        <tr><th>Confidence</th><td>{{ report.tech_fingerprint.backend.confidence }}%</td></tr>
+      </table>
+    {% else %}
+      <p>No backend framework detected.</p>
+    {% endif %}
+
+    <h3>Frontend Frameworks/Libraries</h3>
+    {% if report.tech_fingerprint.frontend.detected %}
+      <table>
+        <tr><th>Name</th><th>Version</th><th>Confidence</th></tr>
+        {% for item in report.tech_fingerprint.frontend.detected %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ item.version or "-" }}</td>
+            <td>{{ item.confidence }}%</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No frontend framework/library detected.</p>
+    {% endif %}
+
+    <h3>Web Server &amp; CDN</h3>
+    <table>
+      <tr><th>Server</th><td>{{ report.tech_fingerprint.server.name if report.tech_fingerprint.server else "Unknown" }}</td></tr>
+      <tr><th>Server Version</th><td>{{ report.tech_fingerprint.server.version if report.tech_fingerprint.server else "-" }}</td></tr>
+      <tr><th>CDN / Reverse Proxy</th><td>{{ report.tech_fingerprint.cdn | default([]) | map(attribute="name") | join(", ") or "None detected" }}</td></tr>
+    </table>
+
+    <h3>Programming Language</h3>
+    <table>
+      <tr><th>Detected</th><td>{{ report.tech_fingerprint.language.detected or "Unknown" }}</td></tr>
+      <tr><th>Confidence</th><td>{{ report.tech_fingerprint.language.confidence | default(0) }}%</td></tr>
+    </table>
+
+    <h3>WAF</h3>
+    {% if report.tech_fingerprint.waf.detected %}
+      <table>
+        <tr><th>Name</th><th>Confidence</th></tr>
+        {% for item in report.tech_fingerprint.waf.detected %}
+          <tr><td>{{ item.name }}</td><td>{{ item.confidence }}%</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No WAF detected.</p>
+    {% endif %}
+
+    <h3>Database Fingerprint</h3>
+    <table>
+      <tr><th>Detected from Errors</th><td>{{ report.tech_fingerprint.database.detected_from_errors | default([]) | join(", ") or "None" }}</td></tr>
+      <tr><th>Inferred (low confidence)</th><td>{{ report.tech_fingerprint.database.inferred or "-" }}</td></tr>
+    </table>
+  </div>
 </body>
 </html>
 """

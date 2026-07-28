@@ -44,6 +44,7 @@ class ModulesSettings:
     web_analysis: bool = True
     secret_discovery: bool = True
     api_discovery: bool = True
+    tech_fingerprint: bool = True
 
 
 @dataclass
@@ -204,6 +205,9 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
             modules_raw, "secret_discovery", bool, True, warnings, "modules.secret_discovery"
         ),
         api_discovery=_coerce(modules_raw, "api_discovery", bool, True, warnings, "modules.api_discovery"),
+        tech_fingerprint=_coerce(
+            modules_raw, "tech_fingerprint", bool, True, warnings, "modules.tech_fingerprint"
+        ),
     )
 
     reports = ReportsSettings(

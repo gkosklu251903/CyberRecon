@@ -131,6 +131,12 @@ def scan(
         help="Enable/disable the API discovery module (REST/GraphQL/Swagger discovery, "
         "auth/rate-limit detection; default: from config/profile).",
     ),
+    tech_fingerprint_scan: Optional[bool] = typer.Option(
+        None,
+        "--tech-fingerprint/--no-tech-fingerprint",
+        help="Enable/disable the CMS & framework fingerprint module (CMS, backend/frontend "
+        "framework, language, server, CDN, WAF, database hints; default: from config/profile).",
+    ),
     no_plugins: bool = typer.Option(
         False,
         "--no-plugins",
@@ -170,6 +176,7 @@ def scan(
     _set("modules", "web_analysis", web_analysis_scan)
     _set("modules", "secret_discovery", secret_discovery_scan)
     _set("modules", "api_discovery", api_discovery_scan)
+    _set("modules", "tech_fingerprint", tech_fingerprint_scan)
     _set("multi_target", "threads", task_threads)
     _set("multi_target", "retries", task_retries)
     _set("multi_target", "timeout", task_timeout)
@@ -255,6 +262,7 @@ def scan(
             "web_analysis": result["web_analysis_report"],
             "secret_discovery": result["secret_discovery_report"],
             "api_discovery": result["api_report"],
+            "tech_fingerprint": result["tech_fingerprint_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -297,6 +305,7 @@ def scan(
     _print_web_analysis_tables(result.get("web_analysis_report", {}))
     _print_secret_discovery_tables(result.get("secret_discovery_report", {}))
     _print_api_discovery_tables(result.get("api_report", {}))
+    _print_tech_fingerprint_tables(result.get("tech_fingerprint_report", {}))
 
     network = result["network_report"]
     dns_table = Table(title="DNS Information")
@@ -346,6 +355,7 @@ def scan(
     summary_table.add_row("Web Analysis Risk", str(decision.get("web_analysis_score", 0)))
     summary_table.add_row("Secret Discovery Risk", str(decision.get("secret_discovery_score", 0)))
     summary_table.add_row("API Discovery Risk", str(decision.get("api_score", 0)))
+    summary_table.add_row("Tech Fingerprint Risk", str(decision.get("tech_fingerprint_score", 0)))
     summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
     summary_table.add_row("Risk Level", decision["risk_level"])
     summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
@@ -628,6 +638,54 @@ def _print_api_discovery_tables(api_report: dict[str, Any]) -> None:
         "Protected Endpoints (401/403)", str(authentication.get("protected_endpoint_count", 0))
     )
     console.print(auth_table)
+
+
+def _print_tech_fingerprint_tables(tech_report: dict[str, Any]) -> None:
+    if not tech_report:
+        return
+
+    cms = tech_report.get("cms", {})
+    backend = tech_report.get("frameworks", {}).get("backend", {})
+    frontend = tech_report.get("frameworks", {}).get("frontend", {}).get("detected", [])
+    server = tech_report.get("server", {}).get("server")
+    cdns = tech_report.get("server", {}).get("cdn", [])
+    language = tech_report.get("language", {})
+    waf = tech_report.get("waf", {}).get("detected", [])
+    database = tech_report.get("database", {})
+
+    fingerprint_table = Table(title="CMS & Framework Fingerprint")
+    fingerprint_table.add_column("Field")
+    fingerprint_table.add_column("Value")
+    fingerprint_table.add_row(
+        "CMS",
+        (
+            f"{cms.get('detected')} {cms.get('version') or ''} ({cms.get('version_status') or '-'})"
+            if cms.get("detected")
+            else "None detected"
+        ),
+    )
+    fingerprint_table.add_row(
+        "Backend Framework",
+        (
+            f"{backend.get('detected')} {backend.get('version') or ''}".strip()
+            if backend.get("detected")
+            else "None detected"
+        ),
+    )
+    fingerprint_table.add_row("Frontend", ", ".join(item["name"] for item in frontend) or "None detected")
+    fingerprint_table.add_row(
+        "Web Server", f"{server['name']} {server.get('version') or ''}".strip() if server else "Unknown"
+    )
+    fingerprint_table.add_row(
+        "CDN / Reverse Proxy", ", ".join(item["name"] for item in cdns) or "None detected"
+    )
+    fingerprint_table.add_row("Language", language.get("detected") or "Unknown")
+    fingerprint_table.add_row("WAF", ", ".join(item["name"] for item in waf) or "None detected")
+    fingerprint_table.add_row(
+        "Database Hints",
+        ", ".join(database.get("detected_from_errors", [])) or database.get("inferred") or "None",
+    )
+    console.print(fingerprint_table)
 
 
 def _scan_multi_target(

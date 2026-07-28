@@ -34,6 +34,7 @@ class DecisionEngine:
         web_analysis_payload: Dict[str, Any] | None = None,
         secret_discovery_payload: Dict[str, Any] | None = None,
         api_payload: Dict[str, Any] | None = None,
+        tech_fingerprint_payload: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
         header_score = headers_payload.get("total_risk_score", 0)
         tech_score = tech_payload.get("total_risk_score", 0)
@@ -45,6 +46,9 @@ class DecisionEngine:
             secret_discovery_payload.get("total_risk_score", 0) if secret_discovery_payload else 0
         )
         api_score = api_payload.get("total_risk_score", 0) if api_payload else 0
+        tech_fingerprint_score = (
+            tech_fingerprint_payload.get("total_risk_score", 0) if tech_fingerprint_payload else 0
+        )
         total_score = (
             header_score
             + tech_score
@@ -54,6 +58,7 @@ class DecisionEngine:
             + web_analysis_score
             + secret_discovery_score
             + api_score
+            + tech_fingerprint_score
         )
 
         findings = self._collect_findings(
@@ -64,6 +69,7 @@ class DecisionEngine:
             web_analysis_payload,
             secret_discovery_payload,
             api_payload,
+            tech_fingerprint_payload,
         )
 
         owasp_top10 = self._merge_unique(
@@ -97,6 +103,7 @@ class DecisionEngine:
             web_analysis_payload,
             secret_discovery_payload,
             api_payload,
+            tech_fingerprint_payload,
         )
         next_steps = []
         if service_payload:
@@ -114,6 +121,7 @@ class DecisionEngine:
             "web_analysis_score": web_analysis_score,
             "secret_discovery_score": secret_discovery_score,
             "api_score": api_score,
+            "tech_fingerprint_score": tech_fingerprint_score,
             "total_risk_score": total_score,
             "risk_level": self.get_risk_level(total_score),
             "owasp_top10": sorted(owasp_top10),
@@ -133,6 +141,7 @@ class DecisionEngine:
                 "web_analysis_payload": web_analysis_payload,
                 "secret_discovery_payload": secret_discovery_payload,
                 "api_payload": api_payload,
+                "tech_fingerprint_payload": tech_fingerprint_payload,
                 "summary": {
                     "total_risk_score": total_score,
                     "risk_level": self.get_risk_level(total_score),
@@ -159,6 +168,7 @@ class DecisionEngine:
         web_analysis_payload: Dict[str, Any] | None = None,
         secret_discovery_payload: Dict[str, Any] | None = None,
         api_payload: Dict[str, Any] | None = None,
+        tech_fingerprint_payload: Dict[str, Any] | None = None,
     ) -> List[Finding]:
         findings: List[Finding] = []
 
@@ -224,6 +234,9 @@ class DecisionEngine:
             self._findings_from_raw(secret_discovery_payload, "Secret Discovery Finding", "SecretDiscovery")
         )
         findings.extend(self._findings_from_raw(api_payload, "API Discovery Finding", "API"))
+        findings.extend(
+            self._findings_from_raw(tech_fingerprint_payload, "Tech Fingerprint Finding", "TechFingerprint")
+        )
 
         return findings
 
@@ -282,6 +295,7 @@ class DecisionEngine:
         web_analysis_payload: Dict[str, Any] | None = None,
         secret_discovery_payload: Dict[str, Any] | None = None,
         api_payload: Dict[str, Any] | None = None,
+        tech_fingerprint_payload: Dict[str, Any] | None = None,
     ) -> List[str]:
         recommendations = []
         recommendations.extend(headers_payload.get("recommendations", []))
@@ -303,6 +317,8 @@ class DecisionEngine:
             recommendations.extend(secret_discovery_payload.get("recommendations", []))
         if api_payload:
             recommendations.extend(api_payload.get("recommendations", []))
+        if tech_fingerprint_payload:
+            recommendations.extend(tech_fingerprint_payload.get("recommendations", []))
 
         return list(dict.fromkeys(recommendations))
 

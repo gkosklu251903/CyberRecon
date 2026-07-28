@@ -16,6 +16,7 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
     secret_discovery_report = scan_result.get("secret_discovery_report", {})
     secret_findings = secret_discovery_report.get("decision_payload", {}).get("findings", [])
     api_report = scan_result.get("api_report", {})
+    tech_fingerprint_report = scan_result.get("tech_fingerprint_report", {})
 
     return {
         "target": scan_result["target"],
@@ -56,6 +57,20 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
             "risk": {
                 "total_risk_score": api_report.get("total_risk_score", 0),
                 "findings": api_report.get("decision_payload", {}).get("findings", []),
+            },
+        },
+        "tech_fingerprint": {
+            "cms": tech_fingerprint_report.get("cms", {}),
+            "backend": tech_fingerprint_report.get("frameworks", {}).get("backend", {}),
+            "frontend": tech_fingerprint_report.get("frameworks", {}).get("frontend", {}),
+            "server": tech_fingerprint_report.get("server", {}).get("server"),
+            "cdn": tech_fingerprint_report.get("server", {}).get("cdn", []),
+            "language": tech_fingerprint_report.get("language", {}),
+            "waf": tech_fingerprint_report.get("waf", {}),
+            "database": tech_fingerprint_report.get("database", {}),
+            "risk": {
+                "total_risk_score": tech_fingerprint_report.get("total_risk_score", 0),
+                "findings": tech_fingerprint_report.get("decision_payload", {}).get("findings", []),
             },
         },
         "decision": scan_result["decision_report"],

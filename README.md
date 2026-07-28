@@ -183,6 +183,30 @@ Every scan (unless `--no-api-discovery` or a profile that disables `modules.api_
 
 Control it independently with `--api-discovery`/`--no-api-discovery`, or `modules.api_discovery` in config.
 
+### CMS & framework fingerprint
+
+Every scan (unless `--no-tech-fingerprint` or a profile that disables `modules.tech_fingerprint`, e.g. `quick`/`network`) also fingerprints the technology stack:
+
+- **CMS**: WordPress, Joomla, Drupal, Ghost, Magento, PrestaShop, OpenCart, TYPO3 — via meta generator tag, HTML markers, response headers/cookies, plus a small set of read-only static-file/directory probes (e.g. `/wp-login.php`, `/CHANGELOG.txt`) used to confirm a match and extract a version where possible
+- **Backend framework**: Laravel, Django, Flask, FastAPI, Express.js, ASP.NET Core, Spring Boot, Ruby on Rails, Phoenix, NestJS — from cookie names, response headers, and HTML markers (passive only, no extra requests)
+- **Frontend framework/library**: React, Angular, Vue.js, Next.js, Nuxt.js, Svelte, Bootstrap, Tailwind CSS — from HTML/script markers and (for Tailwind) a utility-class density heuristic
+- **Programming language**: best-effort guess (PHP/Python/Java/Node.js/C#/Ruby/Go) from headers, cookies, and URL extensions
+- **Web server**: Apache, Nginx, Caddy, IIS, LiteSpeed, OpenResty, from the `Server` header
+- **CDN / reverse proxy**: Cloudflare, Fastly, Amazon CloudFront, Akamai, Varnish, from response headers
+- **WAF**: Cloudflare WAF, ModSecurity, AWS WAF, Imperva Incapsula, Sucuri — passive header/cookie signals only, never an attack-style probe sent to trigger a block
+- **Database fingerprint**: passive only — scans page content for leaked DB error signatures (MySQL/PostgreSQL/Microsoft SQL Server/SQLite); never attempts to reach or query a database. When no error is leaked, offers a low-confidence guess correlated with the detected CMS/backend framework
+- **Version status & confidence**: each detected CMS/backend framework/server is tagged `current`/`outdated`/`eol`/`unknown` against a maintained (but necessarily approximate) "latest known version" reference, with a 0-100% detection confidence
+
+| Finding | Risk |
+|---|---|
+| CMS running an end-of-life major version | High |
+| CMS/backend framework/server running an outdated version | High |
+| Backend framework/server version disclosed via header | Low |
+| Database error message leaked in page content | High |
+| WAF detected | Info |
+
+Control it independently with `--tech-fingerprint`/`--no-tech-fingerprint`, or `modules.tech_fingerprint` in config.
+
 ## Development
 
 Install dev tooling (tests, lint, security scanners):

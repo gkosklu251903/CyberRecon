@@ -12,3 +12,4 @@ modules:
   web_analysis: false
   secret_discovery: false
   api_discovery: false
+  tech_fingerprint: false

@@ -200,5 +200,41 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
     story.append(api_table)
     story.append(Spacer(1, 12))
 
+    tech_fingerprint = report.get("tech_fingerprint", {})
+    cms = tech_fingerprint.get("cms", {})
+    backend = tech_fingerprint.get("backend", {})
+    server = tech_fingerprint.get("server")
+    tech_detail = {
+        "CMS": _text_or_dash(cms.get("detected")),
+        "CMS version": _text_or_dash(cms.get("version")),
+        "CMS version status": _text_or_dash(cms.get("version_status")),
+        "Backend framework": _text_or_dash(backend.get("detected")),
+        "Backend framework version": _text_or_dash(backend.get("version")),
+        "Frontend": _text_or_dash(
+            [item.get("name") for item in tech_fingerprint.get("frontend", {}).get("detected", [])]
+        ),
+        "Web server": _text_or_dash(server.get("name") if server else None),
+        "CDN / Reverse proxy": _text_or_dash([item.get("name") for item in tech_fingerprint.get("cdn", [])]),
+        "Programming language": _text_or_dash(tech_fingerprint.get("language", {}).get("detected")),
+        "WAF": _text_or_dash(
+            [item.get("name") for item in tech_fingerprint.get("waf", {}).get("detected", [])]
+        ),
+        "Database hints": _text_or_dash(tech_fingerprint.get("database", {}).get("detected_from_errors")),
+        "Fingerprint risk score": _text_or_dash(tech_fingerprint.get("risk", {}).get("total_risk_score")),
+    }
+    tech_table = Table(_build_table_data(tech_detail), colWidths=[220, 280])
+    tech_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+            ]
+        )
+    )
+    story.append(Paragraph("CMS & Framework Fingerprint", styles["Heading2"]))
+    story.append(tech_table)
+    story.append(Spacer(1, 12))
+
     doc.build(story)
     return output_path
