@@ -69,6 +69,9 @@ def build_pipeline(
     def _run_auth_session(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.auth_session_engine.analyze(ctx.http.url, ctx.http, ctx.soup)
 
+    def _run_decision_engine(ctx: ScanContext) -> Dict[str, Any]:
+        return scanner.rule_based_decision_engine.evaluate(ctx)
+
     def _run_scoring(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.decision_engine.evaluate(
             ctx.target,
@@ -142,5 +145,16 @@ def build_pipeline(
                 "tech_fingerprint",
                 "auth_session",
             ],
+        ),
+        AnalyzerStep(
+            name="decision_engine",
+            run=_run_decision_engine,
+            empty_result={
+                "overall_score": 0,
+                "priority_findings": [],
+                "recommendations": [],
+                "confidence": {},
+            },
+            depends_on=["scoring"],
         ),
     ]

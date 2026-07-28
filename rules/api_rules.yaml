@@ -1,0 +1,23 @@
+# API exposure rules. Conditions are finding types already emitted by
+# analyzers/swagger_analyzer.py, analyzers/graphql_analyzer.py and analyzers/api_discovery.py
+# via scanners/api_analysis.py.
+- id: API-001
+  conditions: [public_swagger_exposed]
+  severity: Medium
+  recommendation: Restrict access to the API specification or scrub internal-only endpoints from it.
+  owasp: ["A01:2021-Broken Access Control", "A05:2021-Security Misconfiguration"]
+  mitre: ["T1590"]
+
+- id: API-002
+  conditions: [graphql_introspection_enabled]
+  severity: Medium
+  recommendation: Disable GraphQL introspection in production or require authentication for it.
+  owasp: ["A05:2021-Security Misconfiguration"]
+  mitre: ["T1590"]
+
+- id: API-003
+  conditions: [public_swagger_exposed, missing_authentication]
+  severity: Critical
+  recommendation: A publicly documented API is also missing authentication - lock down access immediately.
+  owasp: ["A01:2021-Broken Access Control", "A07:2021-Identification and Authentication Failures"]
+  mitre: ["T1190"]

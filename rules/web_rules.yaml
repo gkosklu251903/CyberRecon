@@ -1,0 +1,23 @@
+# Compound web/header rules. Conditions come from headers_report["missing"] (mapped to
+# missing_hsts/missing_csp/...) and from decision_payload.findings[].type already emitted
+# by analyzers/cookie_analyzer.py via scanners/web_analysis.py.
+- id: WEB-001
+  conditions: [missing_hsts, missing_csp]
+  severity: High
+  recommendation: Configure HSTS and CSP headers.
+  owasp: ["A05:2021-Security Misconfiguration"]
+  mitre: ["T1595"]
+
+- id: WEB-002
+  conditions: [missing_httponly_cookie, missing_secure_cookie]
+  severity: Medium
+  recommendation: Set both Secure and HttpOnly on all session-related cookies.
+  owasp: ["A02:2021-Cryptographic Failures", "A05:2021-Security Misconfiguration"]
+  mitre: ["T1557"]
+
+- id: WEB-003
+  conditions: [missing_x_frame_options, missing_csp]
+  severity: Medium
+  recommendation: Add X-Frame-Options (or a CSP frame-ancestors directive) to prevent clickjacking.
+  owasp: ["A05:2021-Security Misconfiguration"]
+  mitre: ["T1185"]

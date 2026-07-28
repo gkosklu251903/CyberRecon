@@ -35,7 +35,8 @@ STAGE_LABELS: Dict[str, tuple] = {
     "api_discovery": ("API discovery", 82),
     "tech_fingerprint": ("CMS & framework fingerprint", 90),
     "auth_session": ("Authentication & session analysis", 95),
-    "scoring": ("Scoring & building report", 98),
+    "scoring": ("Scoring & building report", 97),
+    "decision_engine": ("Correlating findings & scoring", 98),
     "plugins": ("Running plugins", 99),
     "done": ("Complete", 100),
 }

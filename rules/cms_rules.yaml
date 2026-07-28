@@ -1,0 +1,23 @@
+# CMS-focused compound rules. `cms_wordpress`/`login_page_present` are derived facts (see
+# core/decision_engine.py); `cms_eol_version`/`cms_outdated_version` are finding types
+# already emitted by analyzers/cms_detector.py.
+- id: CMS-001
+  conditions: [cms_wordpress, login_page_present]
+  severity: High
+  recommendation: Restrict or rate-limit the WordPress login page and consider enforcing MFA.
+  owasp: ["A07:2021-Identification and Authentication Failures"]
+  mitre: ["T1110"]
+
+- id: CMS-002
+  conditions: [cms_eol_version]
+  severity: Critical
+  recommendation: Upgrade the CMS off its end-of-life major version immediately.
+  owasp: ["A06:2021-Vulnerable and Outdated Components"]
+  mitre: ["T1190"]
+
+- id: CMS-003
+  conditions: [cms_outdated_version]
+  severity: High
+  recommendation: Update the CMS core, themes, and plugins to the latest supported version.
+  owasp: ["A06:2021-Vulnerable and Outdated Components"]
+  mitre: ["T1190"]

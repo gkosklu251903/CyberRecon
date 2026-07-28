@@ -154,6 +154,68 @@
     {% endif %}
   </div>
 
+  {% if report.decision_engine %}
+  <div class="card">
+    <h2>Decision Engine</h2>
+    <p><strong>Scan Score:</strong> {{ report.decision_engine.overall_score }} / 100</p>
+
+    <p style="margin-top: 10px;"><strong>Confidence</strong></p>
+    {% if report.decision_engine.confidence %}
+      <table>
+        <thead><tr><th>Signal</th><th>Detected</th><th>Confidence</th></tr></thead>
+        <tbody>
+          {% for signal, info in report.decision_engine.confidence.items() %}
+            <tr>
+              <td>{{ signal }}</td>
+              <td>{{ info.name }}{% if info.conflict_with_raw_header %} <span class="badge Medium">conflicting signals</span>{% endif %}</td>
+              <td>{{ info.score }}% <span class="muted">({{ info.label }})</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">No confidence signals computed.</p>
+    {% endif %}
+
+    <p style="margin-top: 10px;"><strong>Top Findings</strong></p>
+    {% if report.decision_engine.priority_findings %}
+      <table>
+        <thead><tr><th>Title</th><th>Severity</th><th>Category</th><th>Recommendation</th></tr></thead>
+        <tbody>
+          {% for finding in report.decision_engine.priority_findings %}
+            <tr>
+              <td>{{ finding.title }}</td>
+              <td><span class="badge {{ finding.severity }}">{{ finding.severity }}</span></td>
+              <td>{{ finding.category }}</td>
+              <td class="muted">{{ finding.recommendation }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">No priority findings.</p>
+    {% endif %}
+
+    <p style="margin-top: 10px;"><strong>Top Recommendations</strong></p>
+    {% if report.decision_engine.recommendations %}
+      <table>
+        <thead><tr><th>Recommendation</th><th>Priority</th><th>Estimated Impact</th></tr></thead>
+        <tbody>
+          {% for rec in report.decision_engine.recommendations %}
+            <tr>
+              <td>{{ rec.recommendation }}</td>
+              <td><span class="badge {{ rec.priority }}">{{ rec.priority }}</span></td>
+              <td>{{ rec.estimated_impact }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">No recommendations.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="grid cols-2">
     <div class="card">
       <h2>Report Viewer</h2>

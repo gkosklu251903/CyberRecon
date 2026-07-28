@@ -5,6 +5,7 @@ from analyzers.tech_detector import TechDetector
 from core.analyzer_manager import AnalyzerManager
 from core.config_loader import AppConfig, load_config
 from core.context import build_context
+from core.decision_engine import RuleBasedDecisionEngine
 from core.event_bus import EventBus
 from core.logger import warning as log_warning
 from core.pipeline import build_pipeline
@@ -52,6 +53,7 @@ class Scanner:
         self.tech_fingerprint_engine = TechFingerprintEngine(self.client, threads=self.config.scanner.threads)
         self.auth_session_engine = AuthSessionEngine(self.client, threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
+        self.rule_based_decision_engine = RuleBasedDecisionEngine()
         self.analyzer_manager = AnalyzerManager()
 
         self.plugin_manager: Optional[PluginManager] = plugin_manager
