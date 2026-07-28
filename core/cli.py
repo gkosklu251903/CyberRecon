@@ -237,6 +237,9 @@ def scan(
     result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
     report_payload = build_report(result)
 
+    if scanner.plugin_manager is not None:
+        scanner.plugin_manager.run_hook("on_before_report", {"target": target})
+
     if all_reports or resolved_json:
         json_path = report_dir / f"{_make_report_filename(target)}.json"
         save_json_report(report_payload, json_path)
@@ -249,6 +252,9 @@ def scan(
         pdf_path = report_dir / f"{_make_report_filename(target)}.pdf"
         save_pdf_report(report_payload, pdf_path)
         console.print(f"[green]PDF report saved to {pdf_path}[/green]")
+
+    if scanner.plugin_manager is not None:
+        scanner.plugin_manager.run_hook("on_after_report", {"target": target})
 
     if output_format == "json":
         payload = {
@@ -807,6 +813,10 @@ def _scan_multi_target(
             continue
         report_payload = build_report(task.result)
         label = task.target.host
+
+        if shared_plugin_manager is not None:
+            shared_plugin_manager.run_hook("on_before_report", {"target": label})
+
         if all_reports or resolved_json:
             save_json_report(report_payload, report_dir / f"{label}.json")
             written_reports += 1
@@ -816,6 +826,9 @@ def _scan_multi_target(
         if all_reports or resolved_pdf:
             save_pdf_report(report_payload, report_dir / f"{label}.pdf")
             written_reports += 1
+
+        if shared_plugin_manager is not None:
+            shared_plugin_manager.run_hook("on_after_report", {"target": label})
 
     collected = ResultCollector().collect(tasks)
 
@@ -917,3 +930,17 @@ def _make_report_filename(target: str) -> str:
 def doctor() -> None:
     show_banner()
     console.print("[green]Everything looks good.[/green]")
+
+
+@app.command()
+def dashboard(
+    host: str = typer.Option("127.0.0.1", help="Interface to bind the dashboard web server to."),
+    port: int = typer.Option(8000, help="Port to serve the dashboard on."),
+    reload: bool = typer.Option(False, help="Auto-reload on source changes (development only)."),
+) -> None:
+    """Launch the CyberRecon web dashboard (REST API + WebSocket live progress)."""
+    show_banner()
+    console.print(f"[dim]Starting dashboard on http://{host}:{port} (API docs at /docs)[/dim]")
+    from dashboard.app import run as run_dashboard
+
+    run_dashboard(host=host, port=port, reload=reload)

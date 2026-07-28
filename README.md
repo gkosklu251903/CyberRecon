@@ -61,6 +61,7 @@ Set them via `-e` on `docker run` or the `environment:` block in `docker-compose
 python cyberrecon.py scan <target> [OPTIONS]
 python cyberrecon.py plugins
 python cyberrecon.py plugin enable|disable|list <name>
+python cyberrecon.py dashboard [--host] [--port] [--reload]
 python cyberrecon.py version
 ```
 
@@ -231,6 +232,32 @@ Every scan (unless `--no-auth-session` or a profile that disables `modules.auth_
 | MFA indicators detected | Info |
 
 Control it independently with `--auth-session`/`--no-auth-session`, or `modules.auth_session` in config.
+
+## Web dashboard
+
+```bash
+python cyberrecon.py dashboard --host 127.0.0.1 --port 8000
+```
+
+Starts a local FastAPI web server for managing scans from a browser instead of the terminal, at `http://127.0.0.1:8000`:
+
+- **Dashboard**: aggregate stats (targets scanned, severity counts), the latest scan, and live-updating cards for any scan currently in progress
+- **Scan manager**: start a scan (target + profile + ports), stop one, browse full scan history
+- **Real-time progress**: a WebSocket (`/ws/scan/{id}`) streams coarse, module-level progress ("Port/service scanning", 50%, ...) as `Scanner.scan()` completes each stage — the same `Scanner` class the CLI uses, run in a background thread so it never blocks the web server
+- **Findings**: per-scan findings table filterable by severity
+- **Risk charts**: severity distribution, overall risk score, open-port risk distribution, and technology-category distribution, rendered as dependency-free inline bar charts (no external JS charting library, no CDN — this stays usable fully offline)
+- **Asset view**: target/IP/open ports/technologies/risk/top recommendation across every completed scan
+- **Report viewer & export**: view the HTML/JSON/PDF report for any scan inline in the browser, or download it with one click
+- **Search**: filter scan history / assets by target, technology, or risk level
+- **Settings**: thread count, timeout, default report format, and theme, applied to scans started from the dashboard (the CLI's own `config/config.yaml` is untouched); active plugins are listed read-only
+- **Dark mode**: toggle in the sidebar, persisted in the browser; also follows `prefers-color-scheme` by default
+- **REST API**: `GET /api/scans`, `GET /api/scan/{id}`, `POST /api/scan`, `DELETE /api/scan/{id}`, plus `/api/stats`, `/api/plugins`, `/api/settings`, and `/api/scan/{id}/report/{fmt}` — full interactive docs at `/docs`
+
+Scan history and report file paths persist in a local SQLite database (`output/dashboard.db`); generated reports are written to `output/dashboard/<scan_id>/`.
+
+**Known limitations, by design for this first pass:**
+- **No authentication.** The dashboard is unauthenticated — run it locally or behind your own access controls, the same trust model as the CLI today.
+- **"Stop scan" is best-effort.** CyberRecon's scanners have no mid-scan cancellation hook, so stopping a running scan marks it cancelled in the dashboard immediately, but any HTTP requests it already issued will still complete in the background before the thread exits.
 
 ## Development
 

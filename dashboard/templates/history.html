@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Scan History - CyberRecon{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Scan History</h1>
+  <input type="text" class="search-box" placeholder="Search target, technology, risk..." data-search-input="#history-table" />
+</div>
+
+<div class="card">
+  {% if scans %}
+    <table id="history-table">
+      <thead>
+        <tr><th>Target</th><th>Status</th><th>Risk</th><th>Score</th><th>Started</th><th>Completed</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+          <tr data-search="{{ scan.target }} {{ scan.risk_level }} {{ scan.summary.technologies | join(' ') if scan.summary.technologies else '' }}">
+            <td><a href="/scan/{{ scan.id }}">{{ scan.target }}</a></td>
+            <td><span class="badge status-{{ scan.status }}">{{ scan.status }}</span></td>
+            <td>{% if scan.risk_level %}<span class="badge {{ scan.risk_level }}">{{ scan.risk_level }}</span>{% else %}-{% endif %}</td>
+            <td>{{ scan.total_risk_score if scan.total_risk_score is not none else "-" }}</td>
+            <td>{{ scan.created_at }}</td>
+            <td>{{ scan.completed_at or "-" }}</td>
+            <td><button class="btn danger" data-delete-scan="{{ scan.id }}" type="button">Delete</button></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-state">No scans recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

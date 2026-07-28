@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}CyberRecon Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>CyberRecon Dashboard</h1>
+</div>
+
+<div class="grid cols-4">
+  <div class="card stat-card">
+    <div class="value">{{ stats.targets_scanned }}</div>
+    <div class="label">Targets Scanned</div>
+  </div>
+  <div class="card stat-card">
+    <div class="value" style="color: var(--critical)">{{ stats.severity_counts.Critical }}</div>
+    <div class="label">Critical</div>
+  </div>
+  <div class="card stat-card">
+    <div class="value" style="color: var(--high)">{{ stats.severity_counts.High }}</div>
+    <div class="label">High</div>
+  </div>
+  <div class="card stat-card">
+    <div class="value" style="color: var(--medium)">{{ stats.severity_counts.Medium }}</div>
+    <div class="label">Medium</div>
+  </div>
+</div>
+
+<div class="grid cols-2" style="margin-top: 16px;">
+  <div class="card">
+    <h2>Start a New Scan</h2>
+    <form id="new-scan-form">
+      <div class="field">
+        <label for="target">Target</label>
+        <input type="text" id="target" name="target" placeholder="example.com" required class="search-box" style="width: 100%;" />
+      </div>
+      <div class="field">
+        <label for="profile">Profile</label>
+        <select id="profile" name="profile" style="width: 100%;">
+          <option value="">default</option>
+          {% for profile in profiles %}
+            <option value="{{ profile }}">{{ profile }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ports">Ports (optional, comma-separated)</label>
+        <input type="text" id="ports" name="ports" placeholder="22,80,443" style="width: 100%;" />
+      </div>
+      <button type="submit" class="btn">Start Scan</button>
+      <p id="new-scan-error" style="color: var(--critical); margin-top: 10px;"></p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Latest Scan</h2>
+    {% if stats.latest_scan %}
+      <p><strong>{{ stats.latest_scan.target }}</strong></p>
+      <p>
+        <span class="badge status-{{ stats.latest_scan.status }}">{{ stats.latest_scan.status }}</span>
+        {% if stats.latest_scan.risk_level %}
+          <span class="badge {{ stats.latest_scan.risk_level }}">{{ stats.latest_scan.risk_level }}</span>
+        {% endif %}
+      </p>
+      <p class="muted">{{ stats.latest_scan.created_at }}</p>
+      <a class="btn secondary" href="/scan/{{ stats.latest_scan.id }}">View Details</a>
+    {% else %}
+      <p class="empty-state">No scans yet. Start one to see it here.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if active_scans %}
+<div class="card" style="margin-top: 16px;">
+  <h2>Active Scans</h2>
+  {% for scan in active_scans %}
+    <div style="margin-bottom: 16px;">
+      <p><strong>{{ scan.target }}</strong> <span class="badge status-{{ scan.status }}">{{ scan.status }}</span></p>
+      <div class="progress-bar" data-scan-progress="{{ scan.id }}" data-reload-on-finish="true">
+        <div class="fill"></div>
+      </div>
+      <div class="progress-label">Waiting for progress...</div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card" style="margin-top: 16px;">
+  <div class="page-header" style="margin-bottom: 12px;">
+    <h2 style="margin: 0;">Recent Scans</h2>
+    <a href="/history" class="btn secondary">View All</a>
+  </div>
+  {% if recent_scans %}
+    <table>
+      <thead>
+        <tr><th>Target</th><th>Status</th><th>Risk</th><th>Started</th></tr>
+      </thead>
+      <tbody>
+        {% for scan in recent_scans %}
+          <tr onclick="window.location.href='/scan/{{ scan.id }}'" style="cursor: pointer;">
+            <td>{{ scan.target }}</td>
+            <td><span class="badge status-{{ scan.status }}">{{ scan.status }}</span></td>
+            <td>{% if scan.risk_level %}<span class="badge {{ scan.risk_level }}">{{ scan.risk_level }}</span>{% else %}-{% endif %}</td>
+            <td>{{ scan.created_at }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-state">No scans yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

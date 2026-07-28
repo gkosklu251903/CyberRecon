@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Assets - CyberRecon{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Asset View</h1>
+  <input type="text" class="search-box" placeholder="Search target, IP, technology..." data-search-input="#assets-table" />
+</div>
+
+<div class="card">
+  {% if scans %}
+    <table id="assets-table">
+      <thead>
+        <tr><th>Target</th><th>IP</th><th>Open Ports</th><th>Technologies</th><th>Risk</th><th>Top Recommendation</th></tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+          {% set asset = scan.summary.asset_summary or {} %}
+          <tr data-search="{{ scan.target }} {{ asset.ip | join(' ') if asset.ip else '' }} {{ scan.summary.technologies | join(' ') if scan.summary.technologies else '' }}">
+            <td><a href="/scan/{{ scan.id }}">{{ scan.target }}</a></td>
+            <td>{{ asset.ip | join(', ') if asset.ip else '-' }}</td>
+            <td>
+              {% if scan.summary.open_ports %}
+                <div class="tag-list">
+                  {% for port in scan.summary.open_ports %}<span class="tag">{{ port }}</span>{% endfor %}
+                </div>
+              {% else %}-{% endif %}
+            </td>
+            <td>
+              {% if scan.summary.technologies %}
+                <div class="tag-list">
+                  {% for tech in scan.summary.technologies %}<span class="tag">{{ tech }}</span>{% endfor %}
+                </div>
+              {% else %}-{% endif %}
+            </td>
+            <td><span class="badge {{ scan.risk_level }}">{{ scan.risk_level }}</span></td>
+            <td class="muted">
+              {% if scan.summary.recommendations %}{{ scan.summary.recommendations[0] }}{% else %}-{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-state">No completed scans yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

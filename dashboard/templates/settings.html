@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Settings - CyberRecon{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Settings</h1>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Scan Defaults</h2>
+    <p class="muted">Applied to scans launched from this dashboard only - the CLI's own <code>config/config.yaml</code> is untouched.</p>
+    <form id="settings-form">
+      <div class="field">
+        <label for="threads">Thread count</label>
+        <input type="number" id="threads" name="threads" min="1" max="1000" value="{{ settings.threads }}" />
+      </div>
+      <div class="field">
+        <label for="timeout">Timeout (seconds)</label>
+        <input type="number" step="0.5" id="timeout" name="timeout" min="0.1" max="300" value="{{ settings.timeout }}" />
+      </div>
+      <div class="field">
+        <label for="default_report_format">Default report format</label>
+        <select id="default_report_format" name="default_report_format">
+          {% for fmt in ["html", "json", "pdf"] %}
+            <option value="{{ fmt }}" {{ "selected" if settings.default_report_format == fmt else "" }}>{{ fmt | upper }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="theme_default">Theme</label>
+        <select id="theme_default" name="theme_default">
+          {% for theme in ["auto", "light", "dark"] %}
+            <option value="{{ theme }}" {{ "selected" if settings.theme_default == theme else "" }}>{{ theme | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn">Save Settings</button>
+      <span id="settings-status" class="muted" style="margin-left: 10px;"></span>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Active Plugins</h2>
+    {% if plugins %}
+      <table>
+        <thead><tr><th>Name</th><th>Version</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for plugin in plugins %}
+            <tr>
+              <td>{{ plugin.name }}</td>
+              <td>{{ plugin.version }}</td>
+              <td>{{ "Enabled" if plugin.enabled else "Disabled" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">No plugins discovered.</p>
+    {% endif %}
+
+    <h2 style="margin-top: 24px;">Available Profiles</h2>
+    <div class="tag-list">
+      {% for profile in profiles %}<span class="tag">{{ profile }}</span>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

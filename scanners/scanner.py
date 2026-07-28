@@ -1,29 +1,27 @@
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from analyzers.headers_analyzer import HeadersAnalyzer
 from analyzers.tech_detector import TechDetector
+from core.analyzer_manager import AnalyzerManager
 from core.config_loader import AppConfig, load_config
+from core.context import build_context
+from core.event_bus import EventBus
+from core.logger import warning as log_warning
+from core.pipeline import build_pipeline
 from decision_engine.engine import DecisionEngine
+from events.scan_events import AFTER_ANALYZER, AFTER_SCAN, BEFORE_ANALYZER, BEFORE_SCAN, SECRET_FOUND
+from models.scan_result import ScanResult
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
-from scanners.api_analysis import EMPTY_API_ANALYSIS_REPORT, ApiAnalysisEngine
-from scanners.auth_session_analysis import EMPTY_AUTH_SESSION_REPORT, AuthSessionEngine
+from scanners.api_analysis import ApiAnalysisEngine
+from scanners.auth_session_analysis import AuthSessionEngine
 from scanners.content_discovery import ContentDiscovery
 from scanners.http_client import HTTPClient
 from scanners.network_discovery import NetworkDiscovery
-from scanners.parser import HTMLParser
 from scanners.port_scanner import PortScanner
-from scanners.secret_discovery import EMPTY_SECRET_DISCOVERY_REPORT, SecretDiscoveryEngine
-from scanners.tech_fingerprint import EMPTY_TECH_FINGERPRINT_REPORT, TechFingerprintEngine
-from scanners.web_analysis import EMPTY_WEB_ANALYSIS_REPORT, WebAnalysisEngine
-
-EMPTY_PORT_REPORT = {
-    "ports": [],
-    "service_findings": [],
-    "total_risk_score": 0,
-    "recommendations": [],
-    "service_payload": {"service_findings": [], "total_risk_score": 0, "recommendations": []},
-}
+from scanners.secret_discovery import SecretDiscoveryEngine
+from scanners.tech_fingerprint import TechFingerprintEngine
+from scanners.web_analysis import WebAnalysisEngine
 
 
 class Scanner:
@@ -54,95 +52,62 @@ class Scanner:
         self.tech_fingerprint_engine = TechFingerprintEngine(self.client, threads=self.config.scanner.threads)
         self.auth_session_engine = AuthSessionEngine(self.client, threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
+        self.analyzer_manager = AnalyzerManager()
 
         self.plugin_manager: Optional[PluginManager] = plugin_manager
         if self.plugin_manager is None and self.config.plugins.enabled:
             self.plugin_manager = PluginManager()
             self.plugin_manager.load_plugins()
 
+        self.event_bus = EventBus()
+        self.event_bus.subscribe(SECRET_FOUND, lambda event: log_warning(
+            f"Secret discovery flagged findings for stage '{event.payload.get('stage')}'"
+        ))
+        if self.plugin_manager is not None:
+            self.event_bus.subscribe(
+                BEFORE_SCAN, lambda event: self.plugin_manager.run_hook("on_before_scan", event.payload)
+            )
+            self.event_bus.subscribe(
+                AFTER_SCAN, lambda event: self.plugin_manager.run_hook("on_after_scan", event.payload)
+            )
+            self.event_bus.subscribe(
+                BEFORE_ANALYZER,
+                lambda event: self.plugin_manager.run_hook("on_before_analyzer", event.payload),
+            )
+            self.event_bus.subscribe(
+                AFTER_ANALYZER,
+                lambda event: self.plugin_manager.run_hook("on_after_analyzer", event.payload),
+            )
+
     def scan(
-        self, target: str, ports: None | list[int] = None, port_range: None | str = None
+        self,
+        target: str,
+        ports: None | list[int] = None,
+        port_range: None | str = None,
+        progress_callback: Optional[Callable[[str], None]] = None,
     ) -> Dict[str, Any]:
-        response, elapsed = self.client.get(target)
-        parser = HTMLParser(response.text)
-        raw_headers = dict(response.headers)
-        header_report = self.headers_analyzer.analyze(raw_headers)
-        technology_report = self.tech_detector.analyze(raw_headers, response.text)
-        network_report = self.network_discovery.discover(target, response)
+        def _report_progress(stage: str) -> None:
+            if progress_callback is not None:
+                progress_callback(stage)
 
-        content_report = (
-            self.content_discovery.discover(target, response) if self.config.modules.content else {}
-        )
-        port_report = (
-            self.port_scanner.scan(target, ports=ports, port_range=port_range)
-            if self.config.modules.ports
-            else dict(EMPTY_PORT_REPORT)
-        )
-        web_analysis_report = (
-            self.web_analysis_engine.analyze(parser.soup, response.url, response)
-            if self.config.modules.web_analysis
-            else dict(EMPTY_WEB_ANALYSIS_REPORT)
-        )
-        secret_discovery_report = (
-            self.secret_discovery_engine.analyze(parser.soup, response.url, response.text)
-            if self.config.modules.secret_discovery
-            else dict(EMPTY_SECRET_DISCOVERY_REPORT)
-        )
-        api_report = (
-            self.api_analysis_engine.analyze(response.url)
-            if self.config.modules.api_discovery
-            else dict(EMPTY_API_ANALYSIS_REPORT)
-        )
-        tech_fingerprint_report = (
-            self.tech_fingerprint_engine.analyze(response.url, response, parser.soup)
-            if self.config.modules.tech_fingerprint
-            else dict(EMPTY_TECH_FINGERPRINT_REPORT)
-        )
-        auth_session_report = (
-            self.auth_session_engine.analyze(response.url, response, parser.soup)
-            if self.config.modules.auth_session
-            else dict(EMPTY_AUTH_SESSION_REPORT)
+        self.event_bus.publish(BEFORE_SCAN, {"target": target})
+
+        _report_progress("fetching")
+        context = build_context(target, self.client)
+
+        steps = build_pipeline(self, self.config, ports=ports, port_range=port_range)
+        self.analyzer_manager.run(context, steps, self.event_bus, progress_callback)
+
+        _report_progress("plugins")
+        plugin_results = self._run_plugins(
+            target, context.http, ports, context.reports.get("scoring", {})
         )
 
-        decision_report = self.decision_engine.evaluate(
-            target,
-            header_report,
-            technology_report,
-            network_report,
-            content_report,
-            port_report,
-            web_analysis_report,
-            secret_discovery_report,
-            api_report,
-            tech_fingerprint_report,
-            auth_session_report,
-        )
+        result = ScanResult.from_context(target, context, plugin_results)
 
-        plugin_results = self._run_plugins(target, response, ports, decision_report)
-
-        return {
-            "target": target,
-            "url": response.url,
-            "status": response.status_code,
-            "time": round(elapsed, 3),
-            "server": response.headers.get("Server", "Unknown"),
-            "content_type": response.headers.get("Content-Type", "Unknown"),
-            "title": parser.title(),
-            "language": parser.language(),
-            "page_size": len(response.content),
-            "headers_report": header_report,
-            "technology_report": technology_report,
-            "network_report": network_report,
-            "content_report": content_report,
-            "port_report": port_report,
-            "web_analysis_report": web_analysis_report,
-            "secret_discovery_report": secret_discovery_report,
-            "api_report": api_report,
-            "tech_fingerprint_report": tech_fingerprint_report,
-            "auth_session_report": auth_session_report,
-            "decision_report": decision_report,
-            "plugin_results": plugin_results,
-        }
+        _report_progress("done")
+        self.event_bus.publish(AFTER_SCAN, {"target": target})
+        return result.to_dict()
 
     def _run_plugins(self, target, response, ports, decision_report):
         if self.plugin_manager is None:

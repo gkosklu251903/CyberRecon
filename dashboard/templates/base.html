@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}CyberRecon Dashboard{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}" />
+  <link rel="icon" href="{{ url_for('static', path='images/favicon.svg') }}" type="image/svg+xml" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">CR</span>
+        <span>CyberRecon</span>
+      </div>
+      <nav class="nav">
+        <a href="/" class="{{ 'active' if request.url.path == '/' else '' }}">Dashboard</a>
+        <a href="/history" class="{{ 'active' if request.url.path == '/history' else '' }}">Scan History</a>
+        <a href="/assets" class="{{ 'active' if request.url.path == '/assets' else '' }}">Assets</a>
+        <a href="/settings" class="{{ 'active' if request.url.path == '/settings' else '' }}">Settings</a>
+        <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+      </nav>
+      <button id="theme-toggle" type="button" class="theme-toggle">🌓 Toggle Theme</button>
+    </aside>
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <script src="{{ url_for('static', path='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

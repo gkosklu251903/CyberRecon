@@ -52,6 +52,20 @@ class PluginManager:
             results.append({"name": "No plugins", "status": "skipped", "output": "No plugins discovered"})
         return results
 
+    def run_hook(self, hook_name: str, *args: Any, **kwargs: Any) -> None:
+        """Call an optional lifecycle hook (e.g. "on_before_analyzer") on every enabled
+        plugin that defines it. Errors are isolated per plugin, same as run_plugins."""
+        for plugin in self.plugins:
+            if not getattr(plugin, "enabled", True):
+                continue
+            hook = getattr(plugin, hook_name, None)
+            if not callable(hook):
+                continue
+            try:
+                hook(*args, **kwargs)
+            except Exception as exc:  # pragma: no cover - defensive path
+                error(f"Plugin Hook Error: {plugin.name}.{hook_name} -> {exc}")
+
     def list_plugins(self) -> List[Dict[str, Any]]:
         return [
             {"name": plugin.name, "version": plugin.version, "enabled": getattr(plugin, "enabled", True)}

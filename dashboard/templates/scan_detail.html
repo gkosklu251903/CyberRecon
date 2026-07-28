@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}{{ scan.target }} - CyberRecon{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 style="margin-bottom: 4px;">{{ scan.target }}</h1>
+    <span class="badge status-{{ scan.status }}">{{ scan.status }}</span>
+    {% if scan.risk_level %}<span class="badge {{ scan.risk_level }}">{{ scan.risk_level }}</span>{% endif %}
+    <span class="muted">started {{ scan.created_at }}</span>
+  </div>
+  <div>
+    {% if scan.status in ["queued", "running"] %}
+      <button class="btn danger" data-stop-scan="{{ scan.id }}" type="button">Stop Scan</button>
+    {% else %}
+      <button class="btn danger" data-delete-scan="{{ scan.id }}" type="button">Delete</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if scan.status in ["queued", "running"] %}
+  <div class="card">
+    <h2>Live Progress</h2>
+    <div class="progress-bar" data-scan-progress="{{ scan.id }}" data-reload-on-finish="true">
+      <div class="fill"></div>
+    </div>
+    <div class="progress-label">{{ scan.progress.label or "Waiting..." }} ({{ scan.progress.percent or 0 }}%)</div>
+  </div>
+{% elif scan.status == "failed" %}
+  <div class="card">
+    <h2>Scan Failed</h2>
+    <p style="color: var(--critical);">{{ scan.error }}</p>
+  </div>
+{% elif scan.status == "cancelled" %}
+  <div class="card">
+    <p class="empty-state">This scan was cancelled before it finished.</p>
+  </div>
+{% elif report %}
+  <div class="grid cols-2">
+    <div class="card">
+      <h2>Risk Overview</h2>
+      <p><strong>Total Risk Score:</strong> {{ report.risk.total_score }}</p>
+      <p><strong>Risk Level:</strong> <span class="badge {{ report.risk.risk_level }}">{{ report.risk.risk_level }}</span></p>
+      <p><strong>OWASP Top 10:</strong></p>
+      <div class="tag-list">{% for item in report.owasp %}<span class="tag">{{ item }}</span>{% endfor %}</div>
+      <p style="margin-top: 10px;"><strong>MITRE ATT&amp;CK:</strong></p>
+      <div class="tag-list">{% for item in report.mitre %}<span class="tag">{{ item }}</span>{% endfor %}</div>
+    </div>
+
+    <div class="card">
+      <h2>Asset Info</h2>
+      <p><strong>Host:</strong> {{ report.asset_summary.host }}</p>
+      <p><strong>IP:</strong> {{ report.asset_summary.ip | join(', ') if report.asset_summary.ip else '-' }}</p>
+      <p><strong>Open Ports:</strong></p>
+      <div class="tag-list">
+        {% for port in report.asset_summary.open_ports %}<span class="tag">{{ port }}</span>{% else %}<span class="muted">None</span>{% endfor %}
+      </div>
+      <p style="margin-top: 10px;"><strong>Technologies:</strong></p>
+      <div class="tag-list">
+        {% for tech in report.asset_summary.technologies %}<span class="tag">{{ tech }}</span>{% else %}<span class="muted">None detected</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Risk Charts</h2>
+    <div class="grid cols-2">
+      <div>
+        <h3>Severity Distribution</h3>
+        <div class="chart-bars">
+          {% for severity, count in charts.severity_counts.items() %}
+            <div class="chart-row">
+              <span>{{ severity }}</span>
+              <div class="chart-track">
+                <div class="chart-fill" style="width: {{ (count / charts.severity_max * 100) if charts.severity_max else 0 }}%; background: var(--{{ severity | lower }}, var(--accent));"></div>
+              </div>
+              <span>{{ count }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <h3>Open Port Risk</h3>
+        {% if charts.port_risk_counts %}
+          <div class="chart-bars">
+            {% for level, count in charts.port_risk_counts.items() %}
+              <div class="chart-row">
+                <span>{{ level }}</span>
+                <div class="chart-track">
+                  <div class="chart-fill" style="width: {{ (count / charts.port_risk_max * 100) if charts.port_risk_max else 0 }}%; background: var(--accent);"></div>
+                </div>
+                <span>{{ count }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty-state">No open ports.</p>
+        {% endif %}
+      </div>
+      <div>
+        <h3>Technology Distribution</h3>
+        {% if charts.tech_category_counts %}
+          <div class="chart-bars">
+            {% for category, count in charts.tech_category_counts.items() %}
+              <div class="chart-row">
+                <span>{{ category }}</span>
+                <div class="chart-track">
+                  <div class="chart-fill" style="width: {{ (count / charts.tech_category_max * 100) if charts.tech_category_max else 0 }}%; background: var(--accent);"></div>
+                </div>
+                <span>{{ count }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty-state">No technologies detected.</p>
+        {% endif %}
+      </div>
+      <div>
+        <h3>Overall Risk Score</h3>
+        <div class="chart-row" style="grid-template-columns: 90px 1fr 40px;">
+          <span>Score</span>
+          <div class="chart-track">
+            <div class="chart-fill" style="width: {{ [charts.total_risk_score, 100] | min }}%; background: var(--{{ report.risk.risk_level | lower }}, var(--accent));"></div>
+          </div>
+          <span>{{ charts.total_risk_score }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Findings</h2>
+    <div class="filter-row">
+      <button class="filter-chip active" data-severity-filter="All" type="button">All ({{ report.findings | length }})</button>
+      {% for severity in ["Critical", "High", "Medium", "Low", "Info"] %}
+        <button class="filter-chip" data-severity-filter="{{ severity }}" type="button">{{ severity }}</button>
+      {% endfor %}
+    </div>
+    {% if report.findings %}
+      <table>
+        <thead><tr><th>Title</th><th>Severity</th><th>Category</th><th>Recommendation</th></tr></thead>
+        <tbody>
+          {% for finding in report.findings %}
+            <tr data-finding-severity="{{ finding.severity }}">
+              <td>{{ finding.title }}</td>
+              <td><span class="badge {{ finding.severity }}">{{ finding.severity }}</span></td>
+              <td>{{ finding.category }}</td>
+              <td class="muted">{{ finding.recommendation }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">No findings recorded.</p>
+    {% endif %}
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h2>Report Viewer</h2>
+      <p class="muted">Rendered in-browser (no download).</p>
+      <iframe src="/api/scan/{{ scan.id }}/report/html" style="width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px;"></iframe>
+      <div class="report-links" style="margin-top: 10px;">
+        <a class="btn secondary" href="/api/scan/{{ scan.id }}/report/json" target="_blank" rel="noopener">View JSON</a>
+        <a class="btn secondary" href="/api/scan/{{ scan.id }}/report/pdf" target="_blank" rel="noopener">View PDF</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Export</h2>
+      <p class="muted">One-click download.</p>
+      <div class="report-links">
+        <a class="btn" href="/api/scan/{{ scan.id }}/report/html?download=true">Download HTML</a>
+        <a class="btn" href="/api/scan/{{ scan.id }}/report/json?download=true">Download JSON</a>
+        <a class="btn" href="/api/scan/{{ scan.id }}/report/pdf?download=true">Download PDF</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
