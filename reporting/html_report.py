@@ -360,6 +360,102 @@ HTML_TEMPLATE = """<!doctype html>
       <p>No possible secrets or environment variable exposure detected.</p>
     {% endif %}
   </div>
+
+  <div class="section">
+    <h2>API Discovery</h2>
+    <table>
+      <tr><th>Accessible Endpoints</th><td>{{ report.api.endpoints | default([]) | selectattr("accessible") | list | length }}</td></tr>
+      <tr><th>API Risk Score</th><td>{{ report.api.risk.total_risk_score | default(0) }}</td></tr>
+    </table>
+
+    <h3>Discovered Endpoints</h3>
+    {% set accessible_endpoints = report.api.endpoints | default([]) | selectattr("accessible") | list %}
+    {% if accessible_endpoints %}
+      <table>
+        <tr><th>Path</th><th>Status</th><th>Content-Type</th></tr>
+        {% for endpoint in accessible_endpoints %}
+          <tr>
+            <td>{{ endpoint.path }}</td>
+            <td>{{ endpoint.status_code }}</td>
+            <td>{{ endpoint.content_type or "-" }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No API endpoints accessible.</p>
+    {% endif %}
+
+    <h3>Swagger / OpenAPI</h3>
+    {% if report.api.swagger.found %}
+      <table>
+        <tr><th>URL</th><td>{{ report.api.swagger.url }}</td></tr>
+        <tr><th>API Name</th><td>{{ report.api.swagger.api_name or "-" }}</td></tr>
+        <tr><th>Version</th><td>{{ report.api.swagger.api_version or "-" }}</td></tr>
+        <tr><th>Endpoint Count</th><td>{{ report.api.swagger.endpoint_count }}</td></tr>
+        <tr><th>Authentication</th><td>{{ report.api.swagger.authentication | default([]) | join(", ") or "-" }}</td></tr>
+      </table>
+    {% else %}
+      <p>No Swagger/OpenAPI specification found.</p>
+    {% endif %}
+
+    <h3>GraphQL</h3>
+    {% if report.api.graphql.detected %}
+      <table>
+        <tr><th>Endpoint</th><th>HTTP Method</th><th>Content-Type</th><th>Introspection Enabled</th></tr>
+        {% for endpoint in report.api.graphql.endpoints | default([]) %}
+          <tr>
+            <td>{{ endpoint.path }}</td>
+            <td>{{ endpoint.http_method }}</td>
+            <td>{{ endpoint.content_type or "-" }}</td>
+            <td>{{ "✓" if endpoint.introspection_enabled else "✗" }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No GraphQL endpoint detected.</p>
+    {% endif %}
+
+    <h3>HTTP Methods (REST)</h3>
+    {% set methods_found = report.api.rest.endpoints | default([]) | selectattr("methods") | list %}
+    {% if methods_found %}
+      <table>
+        <tr><th>Path</th><th>Allowed Methods</th></tr>
+        {% for endpoint in methods_found %}
+          <tr><td>{{ endpoint.path }}</td><td>{{ endpoint.methods | join(", ") }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No HTTP method information discovered (no Allow header returned).</p>
+    {% endif %}
+
+    <h3>Authentication</h3>
+    <table>
+      <tr><th>Detected Mechanisms</th><td>{{ report.api.authentication.mechanisms | default([]) | join(", ") or "None detected" }}</td></tr>
+      <tr><th>Protected Endpoints (401/403)</th><td>{{ report.api.authentication.protected_endpoint_count | default(0) }}</td></tr>
+    </table>
+
+    <h3>Rate Limiting</h3>
+    <table>
+      <tr><th>Rate Limit Headers Present</th><td>{{ report.api.rate_limit.rate_limit_headers_present | default(false) }}</td></tr>
+    </table>
+
+    <h3>JSON Response Shape</h3>
+    {% if report.api.json_schema.schemas %}
+      <table>
+        <tr><th>Path</th><th>Root Type</th><th>Field Count</th><th>Nested Objects</th></tr>
+        {% for schema in report.api.json_schema.schemas %}
+          <tr>
+            <td>{{ schema.path }}</td>
+            <td>{{ schema.root_type }}</td>
+            <td>{{ schema.field_count }}</td>
+            <td>{{ schema.nested_object_count }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No JSON responses analyzed.</p>
+    {% endif %}
+  </div>
 </body>
 </html>
 """

@@ -41,3 +41,27 @@ class HTTPClient:
         elapsed = time.perf_counter() - start
 
         return response, elapsed
+
+    def post(self, url: str, json: dict | None = None, headers: dict | None = None):
+
+        start = time.perf_counter()
+
+        response = self.session.post(
+            url, json=json, timeout=self.timeout, allow_redirects=True, verify=True, headers=headers
+        )
+
+        elapsed = time.perf_counter() - start
+
+        return response, elapsed
+
+    def options(self, url: str, headers: dict | None = None):
+
+        start = time.perf_counter()
+
+        response = self.session.options(
+            url, timeout=self.timeout, allow_redirects=True, verify=True, headers=headers
+        )
+
+        elapsed = time.perf_counter() - start
+
+        return response, elapsed

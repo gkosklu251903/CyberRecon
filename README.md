@@ -4,7 +4,7 @@
 
 AI Assisted Security Recon Framework.
 
-CyberRecon performs HTTP/security header analysis, technology detection, network/DNS/SSL discovery, content discovery, and port/service scanning against a target, then scores the findings and generates HTML/PDF/JSON reports.
+CyberRecon performs HTTP/security header analysis, technology detection, network/DNS/SSL discovery, content discovery, port/service scanning, and REST/GraphQL/OpenAPI API discovery against a target, then scores the findings and generates HTML/PDF/JSON reports.
 
 ## Installation
 
@@ -158,6 +158,30 @@ Each finding gets a confidence level (High/Medium/Low) and severity mapped per t
 | Debug information exposed | Medium |
 
 Control it independently with `--secret-discovery`/`--no-secret-discovery`, or `modules.secret_discovery` in config.
+
+### API discovery
+
+Every scan (unless `--no-api-discovery` or a profile that disables `modules.api_discovery`, e.g. `quick`/`network`) also probes for REST/GraphQL/OpenAPI structure:
+
+- **Endpoint discovery**: probes common paths (`/api`, `/api/v1`, `/api/v2`, `/rest`, `/graphql`, `/swagger`, `/swagger-ui`, `/openapi.json`, `/openapi.yaml`, `/docs`, `/redoc`, plus a few debug/internal-looking paths) and reports which are accessible
+- **Swagger/OpenAPI**: fetches and parses `swagger.json`/`swagger.yaml`/`openapi.json`/`openapi.yaml` if exposed — API name, version, endpoint count, declared authentication schemes
+- **GraphQL**: detects `/graphql` and `/api/graphql`, and sends a minimal read-only introspection query to check whether introspection is enabled
+- **REST methods**: sends `OPTIONS` to each discovered endpoint and reads the `Allow` header for supported HTTP methods (GET/POST/PUT/DELETE/PATCH) — never issues an actual PUT/DELETE/PATCH
+- **Authentication discovery**: infers the auth mechanism (Basic/Bearer/Digest/API key/session cookie) from response headers and 401/403 challenges already collected during endpoint discovery
+- **Rate limiting**: reads `X-RateLimit-*`, `RateLimit-*`, and `Retry-After` headers off accessible endpoints
+- **JSON schema**: for endpoints returning JSON, reports root type (object/array), field count, and nested-object count
+
+| Finding | Risk |
+|---|---|
+| Public Swagger/OpenAPI spec exposed | Medium |
+| Exposed API documentation (`/docs`, `/redoc`, `/swagger-ui`, ...) | Medium |
+| Debug/internal API endpoint accessible | High |
+| GraphQL introspection enabled | Medium |
+| State-changing HTTP method advertised | Medium |
+| No authentication mechanism detected | High |
+| Missing rate-limit headers | Low |
+
+Control it independently with `--api-discovery`/`--no-api-discovery`, or `modules.api_discovery` in config.
 
 ## Development
 

@@ -11,3 +11,4 @@ modules:
   content: false
   web_analysis: false
   secret_discovery: false
+  api_discovery: false

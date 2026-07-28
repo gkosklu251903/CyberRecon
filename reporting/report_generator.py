@@ -15,6 +15,7 @@ def _severity_counts(findings: list) -> Dict[str, int]:
 def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
     secret_discovery_report = scan_result.get("secret_discovery_report", {})
     secret_findings = secret_discovery_report.get("decision_payload", {}).get("findings", [])
+    api_report = scan_result.get("api_report", {})
 
     return {
         "target": scan_result["target"],
@@ -44,5 +45,18 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         "web_analysis": scan_result.get("web_analysis_report", {}),
         "secret_discovery": secret_discovery_report,
         "secret_discovery_summary": _severity_counts(secret_findings),
+        "api": {
+            "endpoints": api_report.get("discovery", {}).get("endpoints", []),
+            "swagger": api_report.get("swagger", {}),
+            "graphql": api_report.get("graphql", {}),
+            "rest": api_report.get("rest", {}),
+            "authentication": api_report.get("authentication", {}),
+            "rate_limit": api_report.get("rate_limit", {}),
+            "json_schema": api_report.get("json_schema", {}),
+            "risk": {
+                "total_risk_score": api_report.get("total_risk_score", 0),
+                "findings": api_report.get("decision_payload", {}).get("findings", []),
+            },
+        },
         "decision": scan_result["decision_report"],
     }

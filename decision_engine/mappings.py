@@ -49,6 +49,22 @@ class Mappings:
         "debug_info_exposed": ["A05:2021-Security Misconfiguration"],
         "possible_secret": ["A02:2021-Cryptographic Failures"],
         "env_var_exposure": ["A02:2021-Cryptographic Failures"],
+        "exposed_api_documentation": [
+            "A01:2021-Broken Access Control",
+            "A05:2021-Security Misconfiguration",
+        ],
+        "debug_api_endpoint": ["A05:2021-Security Misconfiguration"],
+        "public_swagger_exposed": [
+            "A01:2021-Broken Access Control",
+            "A05:2021-Security Misconfiguration",
+        ],
+        "graphql_introspection_enabled": ["A05:2021-Security Misconfiguration"],
+        "state_changing_method_allowed": ["A01:2021-Broken Access Control"],
+        "missing_authentication": [
+            "A01:2021-Broken Access Control",
+            "A07:2021-Identification and Authentication Failures",
+        ],
+        "missing_rate_limit_headers": ["A04:2021-Insecure Design"],
     }
 
     WEBFINDING_TO_MITRE = {
@@ -63,6 +79,12 @@ class Mappings:
         "possible_secret": ["T1552"],
         "env_var_exposure": ["T1552"],
         "directory_listing": ["T1083"],
+        "exposed_api_documentation": ["T1590"],
+        "debug_api_endpoint": ["T1595"],
+        "public_swagger_exposed": ["T1590"],
+        "graphql_introspection_enabled": ["T1590"],
+        "state_changing_method_allowed": ["T1190"],
+        "missing_authentication": ["T1190"],
     }
 
     def get_owasp_for_service(self, service_name: str) -> List[str]:

@@ -173,5 +173,32 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
     story.append(secret_detail_table)
     story.append(Spacer(1, 12))
 
+    api = report.get("api", {})
+    api_endpoints = [item for item in api.get("endpoints", []) if item.get("accessible")]
+    api_detail = {
+        "Accessible endpoints": len(api_endpoints),
+        "Swagger/OpenAPI exposed": api.get("swagger", {}).get("found", False),
+        "GraphQL detected": api.get("graphql", {}).get("detected", False),
+        "GraphQL introspection enabled": any(
+            e.get("introspection_enabled") for e in api.get("graphql", {}).get("endpoints", [])
+        ),
+        "Authentication mechanisms": _text_or_dash(api.get("authentication", {}).get("mechanisms", [])),
+        "Rate limit headers present": api.get("rate_limit", {}).get("rate_limit_headers_present", False),
+        "API risk score": _text_or_dash(api.get("risk", {}).get("total_risk_score")),
+    }
+    api_table = Table(_build_table_data(api_detail), colWidths=[220, 280])
+    api_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+            ]
+        )
+    )
+    story.append(Paragraph("API Discovery", styles["Heading2"]))
+    story.append(api_table)
+    story.append(Spacer(1, 12))
+
     doc.build(story)
     return output_path

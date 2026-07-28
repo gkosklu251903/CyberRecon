@@ -13,6 +13,7 @@ modules:
   content: true
   web_analysis: true
   secret_discovery: true
+  api_discovery: true
 
 reports:
   html: false

@@ -6,6 +6,7 @@ from core.config_loader import AppConfig, load_config
 from decision_engine.engine import DecisionEngine
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
+from scanners.api_analysis import EMPTY_API_ANALYSIS_REPORT, ApiAnalysisEngine
 from scanners.content_discovery import ContentDiscovery
 from scanners.http_client import HTTPClient
 from scanners.network_discovery import NetworkDiscovery
@@ -47,6 +48,7 @@ class Scanner:
         self.port_scanner = PortScanner(threads=self.config.scanner.threads)
         self.web_analysis_engine = WebAnalysisEngine(self.client, threads=self.config.scanner.threads)
         self.secret_discovery_engine = SecretDiscoveryEngine(self.client, threads=self.config.scanner.threads)
+        self.api_analysis_engine = ApiAnalysisEngine(self.client, threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
 
         self.plugin_manager: Optional[PluginManager] = plugin_manager
@@ -82,6 +84,11 @@ class Scanner:
             if self.config.modules.secret_discovery
             else dict(EMPTY_SECRET_DISCOVERY_REPORT)
         )
+        api_report = (
+            self.api_analysis_engine.analyze(response.url)
+            if self.config.modules.api_discovery
+            else dict(EMPTY_API_ANALYSIS_REPORT)
+        )
 
         decision_report = self.decision_engine.evaluate(
             target,
@@ -92,6 +99,7 @@ class Scanner:
             port_report,
             web_analysis_report,
             secret_discovery_report,
+            api_report,
         )
 
         plugin_results = self._run_plugins(target, response, ports, decision_report)
@@ -113,6 +121,7 @@ class Scanner:
             "port_report": port_report,
             "web_analysis_report": web_analysis_report,
             "secret_discovery_report": secret_discovery_report,
+            "api_report": api_report,
             "decision_report": decision_report,
             "plugin_results": plugin_results,
         }

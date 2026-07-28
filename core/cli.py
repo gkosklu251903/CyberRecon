@@ -125,6 +125,12 @@ def scan(
         help="Enable/disable the secret discovery module (sensitive files, backups, git "
         "exposure, directory listing, secret scanning; default: from config/profile).",
     ),
+    api_discovery_scan: Optional[bool] = typer.Option(
+        None,
+        "--api-discovery/--no-api-discovery",
+        help="Enable/disable the API discovery module (REST/GraphQL/Swagger discovery, "
+        "auth/rate-limit detection; default: from config/profile).",
+    ),
     no_plugins: bool = typer.Option(
         False,
         "--no-plugins",
@@ -163,6 +169,7 @@ def scan(
     _set("modules", "content", content_scan)
     _set("modules", "web_analysis", web_analysis_scan)
     _set("modules", "secret_discovery", secret_discovery_scan)
+    _set("modules", "api_discovery", api_discovery_scan)
     _set("multi_target", "threads", task_threads)
     _set("multi_target", "retries", task_retries)
     _set("multi_target", "timeout", task_timeout)
@@ -247,6 +254,7 @@ def scan(
             "ports": result["port_report"],
             "web_analysis": result["web_analysis_report"],
             "secret_discovery": result["secret_discovery_report"],
+            "api_discovery": result["api_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -288,6 +296,7 @@ def scan(
 
     _print_web_analysis_tables(result.get("web_analysis_report", {}))
     _print_secret_discovery_tables(result.get("secret_discovery_report", {}))
+    _print_api_discovery_tables(result.get("api_report", {}))
 
     network = result["network_report"]
     dns_table = Table(title="DNS Information")
@@ -336,6 +345,7 @@ def scan(
     summary_table.add_row("Service Risk", str(decision.get("service_score", 0)))
     summary_table.add_row("Web Analysis Risk", str(decision.get("web_analysis_score", 0)))
     summary_table.add_row("Secret Discovery Risk", str(decision.get("secret_discovery_score", 0)))
+    summary_table.add_row("API Discovery Risk", str(decision.get("api_score", 0)))
     summary_table.add_row("Total Risk", str(decision["total_risk_score"]))
     summary_table.add_row("Risk Level", decision["risk_level"])
     summary_table.add_row("OWASP Top 10", ", ".join(decision["owasp_top10"]))
@@ -553,6 +563,71 @@ def _print_secret_discovery_tables(secret_discovery: dict[str, Any]) -> None:
         for match in matches:
             secret_table.add_row(match["kind"], match["masked_value"], match["confidence"], match["source"])
         console.print(secret_table)
+
+
+def _print_api_discovery_tables(api_report: dict[str, Any]) -> None:
+    if not api_report:
+        return
+
+    discovery = api_report.get("discovery", {})
+    accessible = [item for item in discovery.get("endpoints", []) if item["accessible"]]
+    if accessible:
+        endpoint_table = Table(title="API Endpoints")
+        endpoint_table.add_column("Path")
+        endpoint_table.add_column("Status")
+        endpoint_table.add_column("Content-Type")
+        for item in accessible:
+            endpoint_table.add_row(item["path"], str(item["status_code"]), item.get("content_type") or "-")
+        console.print(endpoint_table)
+
+    swagger = api_report.get("swagger", {})
+    if swagger.get("found"):
+        swagger_table = Table(title="Swagger / OpenAPI")
+        swagger_table.add_column("Field")
+        swagger_table.add_column("Value")
+        swagger_table.add_row("URL", swagger.get("url") or "-")
+        swagger_table.add_row("API Name", swagger.get("api_name") or "-")
+        swagger_table.add_row("Version", swagger.get("api_version") or "-")
+        swagger_table.add_row("Endpoint Count", str(swagger.get("endpoint_count", 0)))
+        swagger_table.add_row("Authentication", ", ".join(swagger.get("authentication", [])) or "-")
+        console.print(swagger_table)
+
+    graphql = api_report.get("graphql", {})
+    if graphql.get("detected"):
+        graphql_table = Table(title="GraphQL")
+        graphql_table.add_column("Endpoint")
+        graphql_table.add_column("Method")
+        graphql_table.add_column("Content-Type")
+        graphql_table.add_column("Introspection Enabled")
+        for endpoint in graphql.get("endpoints", []):
+            graphql_table.add_row(
+                endpoint["path"],
+                endpoint["http_method"],
+                endpoint.get("content_type") or "-",
+                "✓" if endpoint["introspection_enabled"] else "✗",
+            )
+        console.print(graphql_table)
+
+    rest_endpoints = [item for item in api_report.get("rest", {}).get("endpoints", []) if item["methods"]]
+    if rest_endpoints:
+        rest_table = Table(title="Allowed HTTP Methods")
+        rest_table.add_column("Path")
+        rest_table.add_column("Allowed Methods")
+        for item in rest_endpoints:
+            rest_table.add_row(item["path"], ", ".join(item["methods"]))
+        console.print(rest_table)
+
+    authentication = api_report.get("authentication", {})
+    auth_table = Table(title="API Authentication")
+    auth_table.add_column("Field")
+    auth_table.add_column("Value")
+    auth_table.add_row(
+        "Detected Mechanisms", ", ".join(authentication.get("mechanisms", [])) or "None detected"
+    )
+    auth_table.add_row(
+        "Protected Endpoints (401/403)", str(authentication.get("protected_endpoint_count", 0))
+    )
+    console.print(auth_table)
 
 
 def _scan_multi_target(
