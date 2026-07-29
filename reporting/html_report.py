@@ -718,6 +718,42 @@ HTML_TEMPLATE = """<!doctype html>
       <p>No finding mappings.</p>
     {% endif %}
   </div>
+
+  {% set recommendations = report.decision_engine.recommendations if report.decision_engine else [] %}
+  {% set recommendation_groups = report.decision_engine.recommendation_groups if report.decision_engine else {} %}
+  <div class="section">
+    <h2>Recommendations</h2>
+    {% if recommendation_groups %}
+      <table>
+        <tr><th>Category</th><th>Recommendations</th></tr>
+        {% for category, count in recommendation_groups.items() %}
+          <tr><td>{{ category }}</td><td>{{ count }}</td></tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+    {% if recommendations %}
+      <table>
+        <tr>
+          <th>Priority</th><th>Recommendation</th><th>Reason</th><th>OWASP</th>
+          <th>MITRE</th><th>Impact</th><th>Effort</th><th>Score</th>
+        </tr>
+        {% for rec in recommendations %}
+          <tr>
+            <td>{{ rec.priority }}</td>
+            <td>{{ rec.title }}<br />{{ rec.remediation }}</td>
+            <td>{{ rec.evidence | join(" + ") }}</td>
+            <td>{{ rec.owasp | join(", ") or "-" }}</td>
+            <td>{{ rec.mitre | join(", ") or "-" }}</td>
+            <td>{{ rec.impact }}</td>
+            <td>{{ rec.effort }}</td>
+            <td>{{ rec.score }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No recommendations.</p>
+    {% endif %}
+  </div>
 </body>
 </html>
 """

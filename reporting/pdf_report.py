@@ -367,5 +367,56 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
         story.append(owasp_table)
         story.append(Spacer(1, 12))
 
+    recommendations = decision_engine.get("recommendations", [])
+    recommendation_groups = decision_engine.get("recommendation_groups", {})
+
+    story.append(Paragraph("Recommendations", styles["Heading2"]))
+    if recommendation_groups:
+        group_rows = [["Category", "Recommendations"]] + [
+            [category, str(count)] for category, count in recommendation_groups.items()
+        ]
+        group_table = Table(group_rows, colWidths=[300, 200])
+        group_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                ]
+            )
+        )
+        story.append(group_table)
+        story.append(Spacer(1, 12))
+
+    if recommendations:
+        rec_rows = [["Priority", "Recommendation", "Reason", "OWASP", "MITRE", "Impact", "Effort", "Score"]] + [
+            [
+                rec.get("priority", "-"),
+                f"{rec.get('title', '-')}\n{rec.get('remediation', '-')}",
+                " + ".join(rec.get("evidence", [])) or "-",
+                ", ".join(rec.get("owasp", [])) or "-",
+                ", ".join(rec.get("mitre", [])) or "-",
+                rec.get("impact", "-"),
+                rec.get("effort", "-"),
+                str(rec.get("score", "-")),
+            ]
+            for rec in recommendations
+        ]
+        rec_table = Table(rec_rows, colWidths=[55, 140, 110, 45, 45, 55, 55, 40])
+        rec_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("FONTSIZE", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(rec_table)
+        story.append(Spacer(1, 12))
+    else:
+        story.append(Paragraph("No recommendations.", styles["Normal"]))
+
     doc.build(story)
     return output_path

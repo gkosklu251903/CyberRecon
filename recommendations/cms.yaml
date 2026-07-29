@@ -1,0 +1,26 @@
+- id: REC-CMS-001
+  finding_type: cms_eol_version
+  priority: CRITICAL
+  title: Upgrade end-of-life CMS
+  description: Detected CMS major version is end-of-life and unsupported.
+  remediation: Upgrade the CMS off its end-of-life major version immediately.
+  impact: HIGH
+  effort: HIGH
+
+- id: REC-CMS-002
+  finding_type: cms_outdated_version
+  priority: HIGH
+  title: Update outdated CMS version
+  description: Detected CMS version is behind the latest supported release.
+  remediation: Update the CMS core, themes, and plugins to the latest supported version.
+  impact: MEDIUM
+  effort: MEDIUM
+
+- id: REC-CMS-003
+  finding_type: cms_wordpress
+  priority: MEDIUM
+  title: Harden WordPress login
+  description: WordPress detected.
+  remediation: Restrict or rate-limit the WordPress login page and consider enforcing MFA.
+  impact: MEDIUM
+  effort: LOW

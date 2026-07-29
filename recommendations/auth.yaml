@@ -1,0 +1,38 @@
+# Three entries share REC-AUTH-001, reproducing Ders 25's own worked example: "Login
+# endpoint detected + Session cookie detected + Missing security attribute" all collapse
+# into one "Review authentication configuration" recommendation.
+- id: REC-AUTH-001
+  finding_type: login_page_present
+  priority: HIGH
+  title: Review authentication configuration
+  description: Login endpoint detected.
+  remediation: Review authentication and session configuration end-to-end.
+  impact: HIGH
+  effort: MEDIUM
+
+- id: REC-AUTH-001
+  finding_type: mfa_not_detected
+  priority: HIGH
+  title: Review authentication configuration
+  description: No multi-factor authentication indicators detected on the login page.
+  remediation: Offer multi-factor authentication on the login page.
+  impact: HIGH
+  effort: MEDIUM
+
+- id: REC-AUTH-001
+  finding_type: session_cookie_missing_httponly
+  priority: HIGH
+  title: Review authentication configuration
+  description: Session cookie is missing the HttpOnly attribute.
+  remediation: Set HttpOnly on the session cookie so client-side script cannot read it.
+  impact: HIGH
+  effort: MEDIUM
+
+- id: REC-AUTH-002
+  finding_type: jwt_alg_none
+  priority: CRITICAL
+  title: Reject insecure JWT algorithm
+  description: A JWT was accepted with algorithm "none", bypassing signature verification.
+  remediation: Reject JWTs signed with algorithm "none" on the server side immediately.
+  impact: HIGH
+  effort: LOW

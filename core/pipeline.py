@@ -159,6 +159,7 @@ def build_pipeline(
                 "priority_findings": [],
                 "finding_groups": {},
                 "recommendations": [],
+                "recommendation_groups": {},
                 "confidence": {},
                 "mitre_mappings": [],
                 "mitre_tactic_summary": {},

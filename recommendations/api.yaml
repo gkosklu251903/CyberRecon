@@ -1,0 +1,26 @@
+- id: REC-API-001
+  finding_type: public_swagger_exposed
+  priority: MEDIUM
+  title: Restrict API documentation exposure
+  description: A public Swagger/OpenAPI specification is exposed.
+  remediation: Restrict access to the API specification or scrub internal-only endpoints from it.
+  impact: MEDIUM
+  effort: LOW
+
+- id: REC-API-002
+  finding_type: graphql_introspection_enabled
+  priority: MEDIUM
+  title: Disable GraphQL introspection in production
+  description: GraphQL introspection is enabled, revealing the full schema.
+  remediation: Disable GraphQL introspection in production or require authentication for it.
+  impact: MEDIUM
+  effort: LOW
+
+- id: REC-API-003
+  finding_type: missing_authentication
+  priority: CRITICAL
+  title: Enforce authentication on API endpoints
+  description: A state-changing or sensitive endpoint is reachable without authentication.
+  remediation: Require authentication on every state-changing or sensitive endpoint.
+  impact: HIGH
+  effort: MEDIUM

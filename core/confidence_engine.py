@@ -25,6 +25,18 @@ class ConfidenceEngine:
             return "Medium"
         return "Low"
 
+    @staticmethod
+    def label_for_ratio(score: float) -> str:
+        """Same bucketing as label_for_score, but for the 0-1 confidence scale used by
+        core/mitre_engine.py, core/owasp_engine.py, and core/recommendation_engine.py."""
+        if score >= 0.90:
+            return "Very High"
+        if score >= 0.75:
+            return "High"
+        if score >= 0.50:
+            return "Medium"
+        return "Low"
+
     def detect_conflict(self, value_a: Optional[str], value_b: Optional[str]) -> bool:
         if not value_a or not value_b:
             return False

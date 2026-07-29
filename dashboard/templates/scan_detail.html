@@ -212,15 +212,36 @@
     {% endif %}
 
     <p style="margin-top: 10px;"><strong>Top Recommendations</strong></p>
+    {% if report.decision_engine.recommendation_groups %}
+      <div class="tag-list">
+        {% for category, count in report.decision_engine.recommendation_groups.items() %}
+          <span class="tag">{{ category }}: {{ count }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
     {% if report.decision_engine.recommendations %}
       <table>
-        <thead><tr><th>Recommendation</th><th>Priority</th><th>Estimated Impact</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Recommendation</th><th>Priority</th><th>Impact</th><th>Effort</th>
+            <th>Score</th><th>Affected Findings</th><th>OWASP</th><th>MITRE</th>
+          </tr>
+        </thead>
         <tbody>
           {% for rec in report.decision_engine.recommendations %}
             <tr>
-              <td>{{ rec.recommendation }}</td>
-              <td><span class="badge {{ rec.priority }}">{{ rec.priority }}</span></td>
-              <td>{{ rec.estimated_impact }}</td>
+              <td>
+                {{ rec.title }}
+                <div class="muted">{{ rec.remediation }}</div>
+                {% if rec.evidence %}<div class="muted">Reason: {{ rec.evidence | join(" + ") }}</div>{% endif %}
+              </td>
+              <td><span class="badge {{ rec.priority | title }}">{{ rec.priority }}</span></td>
+              <td>{{ rec.impact }}</td>
+              <td>{{ rec.effort }}</td>
+              <td>{{ rec.score }} <span class="muted">({{ (rec.confidence * 100) | round | int }}% {{ rec.confidence_label }})</span></td>
+              <td>{{ rec.finding_ids | length }}</td>
+              <td>{{ rec.owasp | join(", ") or "-" }}</td>
+              <td>{{ rec.mitre | join(", ") or "-" }}</td>
             </tr>
           {% endfor %}
         </tbody>

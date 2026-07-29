@@ -1,0 +1,47 @@
+# finding_type -> recommendation. Multiple entries sharing the same `id` are merged into
+# one Recommendation by core/recommendation_deduplicator.py (see REC-HEAD-001 below: two
+# distinct findings, one recommendation, "Affected findings: 2").
+- id: REC-HEAD-001
+  finding_type: missing_csp
+  priority: MEDIUM
+  title: Review Content Security Policy
+  description: Content-Security-Policy header is missing.
+  remediation: Configure a Content-Security-Policy header with a restrictive default-src.
+  impact: MEDIUM
+  effort: LOW
+
+- id: REC-HEAD-001
+  finding_type: missing_hsts
+  priority: MEDIUM
+  title: Review Content Security Policy
+  description: Strict-Transport-Security header is missing.
+  remediation: Configure HSTS with a long max-age and includeSubDomains.
+  impact: MEDIUM
+  effort: LOW
+
+- id: REC-HEAD-002
+  finding_type: missing_x_frame_options
+  priority: LOW
+  title: Prevent clickjacking
+  description: X-Frame-Options header is missing.
+  remediation: Add X-Frame-Options (DENY or SAMEORIGIN) or a CSP frame-ancestors directive.
+  impact: LOW
+  effort: LOW
+
+- id: REC-HEAD-003
+  finding_type: missing_secure_cookie
+  priority: MEDIUM
+  title: Harden cookie attributes
+  description: A cookie is set without the Secure attribute.
+  remediation: Set the Secure attribute on all cookies served over HTTPS.
+  impact: MEDIUM
+  effort: LOW
+
+- id: REC-HEAD-003
+  finding_type: missing_httponly_cookie
+  priority: MEDIUM
+  title: Harden cookie attributes
+  description: A cookie is set without the HttpOnly attribute.
+  remediation: Set the HttpOnly attribute on session-related cookies.
+  impact: MEDIUM
+  effort: LOW

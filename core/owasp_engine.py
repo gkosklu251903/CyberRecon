@@ -6,6 +6,7 @@ from typing import Dict, List, Optional, Set
 
 import yaml
 
+from core.confidence_engine import ConfidenceEngine
 from core.logger import warning
 from core.owasp_mapper import OwaspMapper
 from models.owasp_category import OWASP_TOP10_IDS
@@ -116,13 +117,7 @@ class OwaspEngine:
 
     @staticmethod
     def confidence_label(score: float) -> str:
-        if score >= 0.90:
-            return "Very High"
-        if score >= 0.75:
-            return "High"
-        if score >= 0.50:
-            return "Medium"
-        return "Low"
+        return ConfidenceEngine.label_for_ratio(score)
 
     def category_summary(self, mappings: List[OwaspMapping]) -> Dict[str, int]:
         summary: Dict[str, int] = {}

@@ -1,0 +1,44 @@
+- id: REC-WEB-001
+  finding_type: git_exposure
+  priority: CRITICAL
+  title: Review exposed sensitive information
+  description: An exposed .git directory can leak source, history, and embedded credentials.
+  remediation: Remove the exposed .git directory from the web root immediately.
+  impact: HIGH
+  effort: LOW
+
+- id: REC-WEB-001
+  finding_type: possible_secret
+  priority: CRITICAL
+  title: Review exposed sensitive information
+  description: Likely secret/credential material found in page or script content.
+  remediation: Remove hard-coded secrets from client-side code and rotate any exposed credentials.
+  impact: HIGH
+  effort: LOW
+
+- id: REC-WEB-002
+  finding_type: directory_listing
+  priority: MEDIUM
+  title: Disable directory listing
+  description: Directory listing is enabled, exposing file/directory structure.
+  remediation: Disable directory listing on the web server.
+  impact: LOW
+  effort: LOW
+
+- id: REC-WEB-003
+  finding_type: exposed_service
+  priority: MEDIUM
+  title: Review exposed network services
+  description: One or more network services are reachable from outside.
+  remediation: Review each exposed service and close or firewall anything not required.
+  impact: MEDIUM
+  effort: MEDIUM
+
+- id: REC-WEB-004
+  finding_type: ssl_expired
+  priority: CRITICAL
+  title: Renew expired SSL certificate
+  description: The site's SSL/TLS certificate has expired.
+  remediation: Renew the expired SSL/TLS certificate immediately.
+  impact: HIGH
+  effort: LOW

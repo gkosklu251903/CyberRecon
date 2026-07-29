@@ -75,9 +75,8 @@ class RuleBasedDecisionEngine:
         finding_groups = self._group_by_category(merged_findings)
 
         confidence = self._build_confidence(context)
-        recommendations = self.recommendation_engine.build(
-            decision_report.get("recommendations", []), rule_matches
-        )
+        recommendations = self.recommendation_engine.build(conditions, mitre_mappings, owasp_mappings)
+        recommendation_groups = self.recommendation_engine.group_by_category(recommendations)
 
         overall_score = min(100, decision_report.get("total_risk_score", 0) + correlation_bonus)
         overall_risk = decision_report.get("risk_level", "Unknown")
@@ -94,7 +93,8 @@ class RuleBasedDecisionEngine:
             "correlation_matches": correlation_matches,
             "priority_findings": priority_findings,
             "finding_groups": finding_groups,
-            "recommendations": recommendations,
+            "recommendations": [recommendation.to_dict() for recommendation in recommendations],
+            "recommendation_groups": recommendation_groups,
             "confidence": confidence,
             "mitre_mappings": [mapping.to_dict() for mapping in mitre_mappings],
             "mitre_tactic_summary": mitre_tactic_summary,
