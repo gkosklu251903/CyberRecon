@@ -9,6 +9,7 @@ from rich.table import Table
 
 from core.banner import show_banner
 from core.config_loader import AppConfig, available_profiles, load_config
+from core.history.history_manager import HistoryManager
 from core.logger import console, set_level
 from core.logger import warning as log_warning
 from core.orchestrator.parallel_executor import ParallelExecutor
@@ -286,7 +287,14 @@ def scan(
     target = jobs[0].target.url
     scanner = Scanner(config)
     result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
-    report_payload = build_report(result)
+
+    history_manager = HistoryManager()
+    history_manager.record(target=jobs[0].target.host, scan_result=result)
+    historical = history_manager.compare(jobs[0].target.host)
+    if historical.get("available"):
+        _print_risk_trend(historical)
+
+    report_payload = build_report(result, historical=historical)
 
     if scanner.plugin_manager is not None:
         scanner.plugin_manager.run_hook("on_before_report", {"target": target})
@@ -914,6 +922,26 @@ def _print_passive_recon_tables(passive_recon_report: dict[str, Any]) -> None:
         console.print(subdomain_table)
 
 
+def _print_risk_trend(historical: dict[str, Any]) -> None:
+    """Ders 32 items 2/8: prints the previous->current risk delta once a target has at
+    least two recorded scans. Silently does nothing on a target's first-ever scan -
+    there's no trend to show yet, and pretending otherwise would be misleading."""
+    trend = historical.get("risk_trend", {})
+    trend_style = {"IMPROVING": "green", "DEGRADING": "red", "STABLE": "yellow"}.get(trend.get("trend"), "white")
+
+    table = Table(title="Risk Trend")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("Previous Risk", str(trend.get("previous_score")))
+    table.add_row("Current Risk", str(trend.get("current_score")))
+    table.add_row("Delta", f"{trend.get('delta'):+d}" if trend.get("delta") is not None else "-")
+    table.add_row("Trend", f"[{trend_style}]{trend.get('trend', '-')}[/{trend_style}]")
+    table.add_row("New Findings", str(historical.get("new_findings_count", 0)))
+    table.add_row("Resolved Findings", str(historical.get("resolved_findings_count", 0)))
+    table.add_row("Persistent Findings", str(historical.get("persistent_findings_count", 0)))
+    console.print(table)
+
+
 def _scan_multi_target(
     jobs: list[ScanJob],
     *,
@@ -974,12 +1002,15 @@ def _scan_multi_target(
     )
     executor.run(jobs)
 
+    history_manager = HistoryManager()
     written_reports = 0
     for job in jobs:
         if not job.result:
             continue
-        report_payload = build_report(job.result)
         label = job.target.host
+        history_manager.record(target=label, scan_result=job.result, scan_id=job.job_id)
+        historical = history_manager.compare(label)
+        report_payload = build_report(job.result, historical=historical)
 
         if shared_plugin_manager is not None:
             shared_plugin_manager.run_hook("on_before_report", {"target": label})

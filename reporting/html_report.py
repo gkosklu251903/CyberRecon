@@ -39,6 +39,21 @@ HTML_TEMPLATE = """<!doctype html>
     </table>
   </div>
 
+  {% if report.historical and report.historical.available %}
+  <div class="section">
+    <h2>Historical Security Analysis</h2>
+    <table>
+      <tr><th>Current Risk</th><td>{{ report.historical.current_scan.risk_score }}</td></tr>
+      <tr><th>Previous Risk</th><td>{{ report.historical.previous_scan.risk_score }}</td></tr>
+      <tr><th>Risk Delta</th><td>{{ report.historical.risk_trend.delta }}</td></tr>
+      <tr><th>Trend</th><td>{{ report.historical.risk_trend.trend }}</td></tr>
+      <tr><th>New Findings</th><td>{{ report.historical.new_findings_count }}</td></tr>
+      <tr><th>Resolved Findings</th><td>{{ report.historical.resolved_findings_count }}</td></tr>
+      <tr><th>Persistent Findings</th><td>{{ report.historical.persistent_findings_count }}</td></tr>
+    </table>
+  </div>
+  {% endif %}
+
   <div class="section">
     <h2>Asset Summary</h2>
     <table>

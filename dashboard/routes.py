@@ -12,8 +12,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from core.config_loader import available_profiles, load_config
+from core.history.history_manager import HistoryManager
 from dashboard import store
 from dashboard.websocket import manager
+from models.target import Target
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
@@ -108,7 +110,12 @@ async def _run_scan_job(scan_id: str, payload: ScanCreateRequest) -> None:
         # A DELETE request landed while the scan was mid-flight - don't resurrect it.
         return
 
-    report_payload = build_report(result)
+    history_manager = HistoryManager()
+    history_target = Target(raw=payload.target).host
+    history_manager.record(target=history_target, scan_result=result, scan_id=scan_id)
+    historical = history_manager.compare(history_target)
+
+    report_payload = build_report(result, historical=historical)
     scan_dir = store.REPORTS_DIR / scan_id
     scan_dir.mkdir(parents=True, exist_ok=True)
 
@@ -186,6 +193,19 @@ async def api_delete_scan(scan_id: str) -> Dict[str, Any]:
 @api_router.get("/stats")
 async def api_stats() -> Dict[str, Any]:
     return store.stats()
+
+
+@api_router.get("/history/{target}")
+async def api_history(target: str) -> Dict[str, Any]:
+    """Ders 32 item 14: risk trend + new/resolved/persistent findings for a target,
+    computed from the local scan-history JSON store (core/history/), independent of the
+    dashboard's own SQLite scan log."""
+    history_manager = HistoryManager()
+    return {
+        "target": target,
+        "scans": [snapshot.to_dict() for snapshot in history_manager.get_history(target)],
+        "comparison": history_manager.compare(target),
+    }
 
 
 @api_router.get("/plugins")

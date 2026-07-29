@@ -13,6 +13,9 @@ htmlcov/
 
 output/
 
+# Ders 32: local scan-history JSON store (runtime-generated, per-machine).
+data/history/
+
 .vscode/
 .idea/
 *.swp

@@ -1,4 +1,4 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 SEVERITY_LEVELS = ("Critical", "High", "Medium", "Low")
 
@@ -12,7 +12,7 @@ def _severity_counts(findings: list) -> Dict[str, int]:
     return counts
 
 
-def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
+def build_report(scan_result: Dict[str, Any], historical: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     secret_discovery_report = scan_result.get("secret_discovery_report", {})
     secret_findings = secret_discovery_report.get("decision_payload", {}).get("findings", [])
     api_report = scan_result.get("api_report", {})
@@ -93,4 +93,5 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         "graph": scan_result.get("graph", {}),
         "threat_intelligence": scan_result.get("threat_intel", {}),
         "passive_recon": scan_result.get("passive_recon", {}),
+        "historical": historical if historical is not None else {"available": False},
     }

@@ -53,6 +53,33 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
     story.append(summary_table)
     story.append(Spacer(1, 12))
 
+    historical = report.get("historical") or {}
+    if historical.get("available"):
+        risk_trend = historical.get("risk_trend", {})
+        historical_table = Table(
+            [
+                ["Current Risk", _text_or_dash(historical.get("current_scan", {}).get("risk_score"))],
+                ["Previous Risk", _text_or_dash(historical.get("previous_scan", {}).get("risk_score"))],
+                ["Risk Delta", _text_or_dash(risk_trend.get("delta"))],
+                ["Trend", _text_or_dash(risk_trend.get("trend"))],
+                ["New Findings", _text_or_dash(historical.get("new_findings_count"))],
+                ["Resolved Findings", _text_or_dash(historical.get("resolved_findings_count"))],
+                ["Persistent Findings", _text_or_dash(historical.get("persistent_findings_count"))],
+            ],
+            colWidths=[120, 380],
+        )
+        historical_table.setStyle(
+            TableStyle(
+                [
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                ]
+            )
+        )
+        story.append(Paragraph("Historical Security Analysis", styles["Heading2"]))
+        story.append(historical_table)
+        story.append(Spacer(1, 12))
+
     asset = report.get("asset_summary", {})
     asset_table = Table(_build_table_data(asset), colWidths=[120, 380])
     asset_table.setStyle(
