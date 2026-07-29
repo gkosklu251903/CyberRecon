@@ -8,12 +8,14 @@ from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn
 
 from core.logger import console as logger_console
-from models.target import Target
-from models.task import Task, TaskStatus
+from core.orchestrator.scan_job import ScanJob
 
 
 class TaskManager:
-    """Runs one scan task per target in parallel, with per-target retry and timeout."""
+    """Runs one ScanJob per target in parallel, with per-job retry and timeout. Mutates
+    each ScanJob in place (status/attempts/duration/result/error) - this is the
+    executor a ScanOrchestrator `runner` plugs in for real throughput; Ders 30 formalizes
+    this same ThreadPoolExecutor approach as the orchestrator's default."""
 
     def __init__(
         self,
@@ -29,9 +31,7 @@ class TaskManager:
         self.timeout = timeout
         self.console = console or logger_console
 
-    def run(self, targets: List[Target]) -> List[Task]:
-        tasks = [Task(id=index + 1, target=target) for index, target in enumerate(targets)]
-
+    def run(self, jobs: List[ScanJob]) -> List[ScanJob]:
         with Progress(
             TextColumn("[progress.description]{task.description}"),
             BarColumn(),
@@ -40,34 +40,36 @@ class TaskManager:
             TimeElapsedColumn(),
             console=self.console,
         ) as progress:
-            bar = progress.add_task("Scanning", total=len(tasks))
+            bar = progress.add_task("Scanning", total=len(jobs))
             with concurrent.futures.ThreadPoolExecutor(max_workers=self.threads) as executor:
-                futures = {executor.submit(self._run_task, task): task for task in tasks}
+                futures = {executor.submit(self._run_job, job): job for job in jobs}
                 for future in concurrent.futures.as_completed(futures):
                     future.result()
                     progress.advance(bar)
 
-        return sorted(tasks, key=lambda task: task.id)
+        return jobs
 
-    def _run_task(self, task: Task) -> None:
-        task.status = TaskStatus.RUNNING
+    def _run_job(self, job: ScanJob) -> None:
+        job.mark_running()
         start = time.perf_counter()
         last_error: Optional[str] = None
         max_attempts = 1 + self.retries
 
         for attempt in range(1, max_attempts + 1):
-            task.attempts = attempt
+            job.attempts = attempt
             try:
-                task.result = self._execute(task.target.url)
-                task.status = TaskStatus.SUCCESS
-                task.duration = round(time.perf_counter() - start, 3)
+                result = self._execute(job.target.url)
+                job.mark_completed(result)
+                job.duration = round(time.perf_counter() - start, 3)
                 return
             except Exception as exc:  # noqa: BLE001 - isolate one target's failure from the rest
                 last_error = str(exc)
+                if attempt < max_attempts:
+                    # The final attempt's error is recorded once by mark_failed() below.
+                    job.errors.append(last_error)
 
-        task.status = TaskStatus.FAILED
-        task.error = last_error
-        task.duration = round(time.perf_counter() - start, 3)
+        job.mark_failed(last_error or "unknown error")
+        job.duration = round(time.perf_counter() - start, 3)
 
     def _execute(self, target_url: str) -> Dict[str, Any]:
         if not self.timeout:

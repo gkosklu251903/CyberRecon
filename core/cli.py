@@ -11,11 +11,11 @@ from core.banner import show_banner
 from core.config_loader import AppConfig, available_profiles, load_config
 from core.logger import console, set_level
 from core.logger import warning as log_warning
-from core.result_collector import ResultCollector
+from core.orchestrator.scan_job import ScanJob
+from core.orchestrator.scan_orchestrator import ScanOrchestrator
+from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
 from core.target_loader import load_targets
 from core.task_manager import TaskManager
-from models.target import Target
-from models.task import TaskStatus
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
@@ -221,20 +221,37 @@ def scan(
         f"retries={config.scanner.retries}[/dim]"
     )
 
-    target_strings = load_targets(targets)
+    target_strings = load_targets(targets) or list(config.scan.default_targets)
     if not target_strings:
         console.print("[red]No valid targets found.[/red]")
         raise typer.Exit(code=1)
-    target_objects = [Target(raw=value) for value in target_strings]
+
+    scope_manager = None
+    if config.scan.allowed_domains:
+        scope_manager = ScopeManager(
+            ScopeConfig(allowed_domains=config.scan.allowed_domains, allow_subdomains=config.scan.allow_subdomains)
+        )
+
+    orchestrator = ScanOrchestrator(scope_manager=scope_manager)
+    scan_id, jobs, rejected = orchestrator.prepare(target_strings)
+
+    for entry in rejected:
+        console.print(f"[yellow]Skipping {entry['target']!r}: {entry['reason']}[/yellow]")
+    if not jobs:
+        console.print("[red]No valid, in-scope targets to scan.[/red]")
+        raise typer.Exit(code=1)
 
     resolved_html = config.reports.html if html is None else html
     resolved_pdf = config.reports.pdf if pdf is None else pdf
     resolved_json = config.reports.json if json_report is None else json_report
     report_dir.mkdir(parents=True, exist_ok=True)
 
-    if len(target_objects) > 1:
+    if len(jobs) > 1:
         _scan_multi_target(
-            target_objects,
+            jobs,
+            scan_id=scan_id,
+            rejected=rejected,
+            orchestrator=orchestrator,
             config=config,
             parsed_ports=parsed_ports,
             port_range=port_range or None,
@@ -248,7 +265,7 @@ def scan(
         )
         return
 
-    target = target_objects[0].url
+    target = jobs[0].target.url
     scanner = Scanner(config)
     result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
     report_payload = build_report(result)
@@ -880,8 +897,11 @@ def _print_passive_recon_tables(passive_recon_report: dict[str, Any]) -> None:
 
 
 def _scan_multi_target(
-    target_objects: list[Target],
+    jobs: list[ScanJob],
     *,
+    scan_id: str,
+    rejected: list[dict[str, Any]],
+    orchestrator: ScanOrchestrator,
     config: AppConfig,
     parsed_ports: Optional[list[int]],
     port_range: Optional[str],
@@ -894,7 +914,7 @@ def _scan_multi_target(
     output_file: Optional[Path],
 ) -> None:
     console.print(
-        f"[dim]Multi-target: {len(target_objects)} targets | "
+        f"[dim]Scan ID: {scan_id} | {len(jobs)} targets ({len(rejected)} rejected) | "
         f"task_threads={config.multi_target.threads} "
         f"task_retries={config.multi_target.retries} "
         f"task_timeout={config.multi_target.timeout}s[/dim]"
@@ -917,14 +937,14 @@ def _scan_multi_target(
         timeout=config.multi_target.timeout,
         console=console,
     )
-    tasks = manager.run(target_objects)
+    manager.run(jobs)
 
     written_reports = 0
-    for task in tasks:
-        if task.status != TaskStatus.SUCCESS or not task.result:
+    for job in jobs:
+        if not job.result:
             continue
-        report_payload = build_report(task.result)
-        label = task.target.host
+        report_payload = build_report(job.result)
+        label = job.target.host
 
         if shared_plugin_manager is not None:
             shared_plugin_manager.run_hook("on_before_report", {"target": label})
@@ -942,44 +962,55 @@ def _scan_multi_target(
         if shared_plugin_manager is not None:
             shared_plugin_manager.run_hook("on_after_report", {"target": label})
 
-    collected = ResultCollector().collect(tasks)
+    report = orchestrator.build_report(scan_id, jobs, rejected)
 
     summary_path = report_dir / "summary.json"
-    _write_json(summary_path, collected)
+    _write_json(summary_path, report)
     console.print(f"[green]Summary written to {summary_path}[/green]")
 
     if output_format == "json":
         if output_file:
-            _write_json(output_file, collected)
+            _write_json(output_file, report)
             console.print(f"[green]JSON summary saved to {output_file}[/green]")
         else:
-            console.print_json(json.dumps(collected, ensure_ascii=False))
+            console.print_json(json.dumps(report, ensure_ascii=False))
         return
 
-    result_table = Table(title="Multi-Target Results")
+    result_table = Table(title=f"Multi-Target Results (Scan ID: {scan_id})")
     result_table.add_column("Host")
     result_table.add_column("Status")
     result_table.add_column("Risk")
     result_table.add_column("Attempts")
     result_table.add_column("Duration (s)")
-    for entry in collected["targets"]:
-        status_style = "green" if entry["status"] == "success" else "red"
+    for entry in report["targets"]:
+        status_style = "green" if entry["status"] == "COMPLETED" else "red"
         result_table.add_row(
             entry["host"],
             f"[{status_style}]{entry['status']}[/{status_style}]",
-            entry.get("risk", "-"),
+            entry.get("risk") or "-",
             str(entry["attempts"]),
             str(entry["duration"]),
         )
     console.print(result_table)
 
-    summary = collected["summary"]
+    if rejected:
+        rejected_table = Table(title="Rejected Targets")
+        rejected_table.add_column("Target")
+        rejected_table.add_column("Status")
+        rejected_table.add_column("Reason")
+        for entry in rejected:
+            rejected_table.add_row(entry["target"], entry["status"], entry["reason"] or "-")
+        console.print(rejected_table)
+
+    summary = report["scan"]
     summary_table = Table(title="Scan Summary")
     summary_table.add_column("Metric")
     summary_table.add_column("Value")
-    summary_table.add_row("Targets Scanned", str(summary["targets_scanned"]))
-    summary_table.add_row("Successful", str(summary["successful"]))
+    summary_table.add_row("Targets Scanned", str(summary["total_targets"]))
+    summary_table.add_row("Completed", str(summary["completed"]))
     summary_table.add_row("Failed", str(summary["failed"]))
+    summary_table.add_row("Rejected", str(summary["rejected"]))
+    summary_table.add_row("Overall Risk", summary["overall_risk"])
     for level, count in summary["risk_counts"].items():
         summary_table.add_row(level, str(count))
     console.print(summary_table)

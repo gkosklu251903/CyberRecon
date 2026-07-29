@@ -1,0 +1,20 @@
+# Scan Orchestrator settings (Ders 29). Merged into the main config under the `scan`
+# key - see core/config_loader.py's precedence chain.
+#
+# Per-target module toggles already live under `modules:` in config.yaml (and
+# `passive_recon:` in passive_recon.yaml) - this file only holds settings that are
+# specific to *orchestrating a run across targets*, so there is exactly one place to
+# turn a given module on or off.
+#
+# `allowed_domains` is optional: leave it empty to trust every target you explicitly
+# pass on the CLI or in a targets file (the common case). Set it when you want the
+# orchestrator to reject any target outside a pre-approved engagement scope.
+
+scan:
+  mode: single           # informational default; the CLI switches to multi automatically
+                          # once more than one target is given
+
+  allowed_domains: []
+  allow_subdomains: true
+
+  default_targets: []    # used when the CLI is run with no target arguments at all

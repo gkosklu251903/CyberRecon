@@ -13,6 +13,7 @@ CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
 DEFAULT_CONFIG_PATH = CONFIG_DIR / "config.yaml"
 PROFILES_DIR = CONFIG_DIR / "profiles"
 PASSIVE_RECON_CONFIG_PATH = CONFIG_DIR / "passive_recon.yaml"
+SCAN_CONFIG_PATH = CONFIG_DIR / "scan.yaml"
 
 DEFAULT_RETRIES = 1
 DEFAULT_USER_AGENT = "CyberRecon/3.0"
@@ -89,6 +90,14 @@ class PassiveReconSettings:
 
 
 @dataclass
+class ScanSettings:
+    mode: str = "single"
+    allowed_domains: List[str] = field(default_factory=list)
+    allow_subdomains: bool = True
+    default_targets: List[str] = field(default_factory=list)
+
+
+@dataclass
 class MultiTargetSettings:
     """Task-manager settings for scanning several targets in parallel.
 
@@ -109,6 +118,7 @@ class AppConfig:
     plugins: PluginsSettings = field(default_factory=PluginsSettings)
     logging: LoggingSettings = field(default_factory=LoggingSettings)
     passive_recon: PassiveReconSettings = field(default_factory=PassiveReconSettings)
+    scan: ScanSettings = field(default_factory=ScanSettings)
     multi_target: MultiTargetSettings = field(default_factory=MultiTargetSettings)
     profile: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
@@ -201,6 +211,16 @@ def _coerce(
         return default
 
 
+def _coerce_string_list(raw: Dict[str, Any], key: str, warnings: List[str], field_name: str) -> List[str]:
+    value = raw.get(key)
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    warnings.append(f"Invalid {field_name} value -> using default value ([])")
+    return []
+
+
 def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[str]) -> AppConfig:
     scanner_raw = raw.get("scanner") or {}
     modules_raw = raw.get("modules") or {}
@@ -208,6 +228,7 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
     plugins_raw = raw.get("plugins") or {}
     logging_raw = raw.get("logging") or {}
     passive_recon_raw = raw.get("passive_recon") or {}
+    scan_raw = raw.get("scan") or {}
 
     scanner = ScannerSettings(
         threads=_coerce(
@@ -264,15 +285,9 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
 
     passive_recon_sources_raw = passive_recon_raw.get("sources") or {}
     passive_recon_scope_raw = passive_recon_raw.get("scope") or {}
-    allowed_domains_raw = passive_recon_scope_raw.get("allowed_domains")
-    if isinstance(allowed_domains_raw, list):
-        allowed_domains = [str(item).strip() for item in allowed_domains_raw if str(item).strip()]
-    else:
-        if allowed_domains_raw is not None:
-            warnings.append(
-                "Invalid passive_recon.scope.allowed_domains value -> using default value ([])"
-            )
-        allowed_domains = []
+    allowed_domains = _coerce_string_list(
+        passive_recon_scope_raw, "allowed_domains", warnings, "passive_recon.scope.allowed_domains"
+    )
 
     passive_recon = PassiveReconSettings(
         enabled=_coerce(passive_recon_raw, "enabled", bool, True, warnings, "passive_recon.enabled"),
@@ -306,6 +321,15 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
             minimum=0.0,
             maximum=1.0,
         ),
+    )
+
+    scan = ScanSettings(
+        mode=str(
+            _coerce(scan_raw, "mode", str, "single", warnings, "scan.mode", allowed={"single", "multi"})
+        ),
+        allowed_domains=_coerce_string_list(scan_raw, "allowed_domains", warnings, "scan.allowed_domains"),
+        allow_subdomains=_coerce(scan_raw, "allow_subdomains", bool, True, warnings, "scan.allow_subdomains"),
+        default_targets=_coerce_string_list(scan_raw, "default_targets", warnings, "scan.default_targets"),
     )
 
     multi_target_raw = raw.get("multi_target") or {}
@@ -349,6 +373,7 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         plugins=plugins,
         logging=logging_settings,
         passive_recon=passive_recon,
+        scan=scan,
         multi_target=multi_target,
         profile=profile,
         warnings=warnings,
@@ -362,10 +387,11 @@ def load_config(
     environ: Optional[Dict[str, str]] = None,
 ) -> AppConfig:
     """Load configuration with precedence:
-    defaults < config.yaml < passive_recon.yaml < profile < env < CLI overrides."""
+    defaults < config.yaml < passive_recon.yaml < scan.yaml < profile < env < CLI overrides."""
     warnings: List[str] = []
     raw = _load_yaml(config_path or DEFAULT_CONFIG_PATH)
     raw = _deep_merge(raw, _load_yaml(PASSIVE_RECON_CONFIG_PATH))
+    raw = _deep_merge(raw, _load_yaml(SCAN_CONFIG_PATH))
 
     if profile:
         profile_path = PROFILES_DIR / f"{profile}.yaml"
