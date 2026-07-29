@@ -29,9 +29,5 @@ plugins:
 logging:
   level: INFO
 
-# Task-manager settings for scanning multiple targets in parallel.
-# Distinct from scanner.threads/retries above, which apply within one target's scan.
-multi_target:
-  threads: 10
-  retries: 3
-  timeout: 60
+# Multi-target orchestration and parallel-execution settings (Ders 29/30) live in
+# config/scan.yaml under the `scan:` key, not here.

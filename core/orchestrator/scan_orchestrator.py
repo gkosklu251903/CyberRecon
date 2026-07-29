@@ -94,21 +94,33 @@ class ScanOrchestrator:
         self.runner(jobs, self.scan_fn)
         return self.build_report(resolved_scan_id, jobs, rejected)
 
-    def build_report(self, scan_id: str, jobs: List[ScanJob], rejected: List[RejectedTarget]) -> Dict[str, Any]:
+    def build_report(
+        self,
+        scan_id: str,
+        jobs: List[ScanJob],
+        rejected: List[RejectedTarget],
+        mode: str = "sequential",
+        workers: int = 1,
+    ) -> Dict[str, Any]:
         """Aggregates every job's outcome into the multi-target summary shape (Ders 29
-        items 10/11/15). A failed/cancelled/rejected target is just another row here -
-        it never stops the report from being built for everything else (item 6)."""
+        items 10/11/15; Ders 30 item 12 adds `mode`/`workers`). A failed/timed-out/
+        cancelled/rejected target is just another row here - it never stops the report
+        from being built for everything else (item 6)."""
         completed = [job for job in jobs if job.status == ScanJobStatus.COMPLETED]
         failed = [job for job in jobs if job.status == ScanJobStatus.FAILED]
+        timed_out = [job for job in jobs if job.status == ScanJobStatus.TIMEOUT]
         cancelled = [job for job in jobs if job.status == ScanJobStatus.CANCELLED]
 
         return {
             "scan_id": scan_id,
             "scan": {
+                "mode": mode,
+                "workers": workers,
                 "total_targets": len(jobs) + len(rejected),
                 "queued": len(jobs),
                 "completed": len(completed),
                 "failed": len(failed),
+                "timeout": len(timed_out),
                 "cancelled": len(cancelled),
                 "rejected": len(rejected),
                 "overall_risk": self._overall_risk(completed),

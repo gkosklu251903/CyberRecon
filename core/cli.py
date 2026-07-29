@@ -11,11 +11,14 @@ from core.banner import show_banner
 from core.config_loader import AppConfig, available_profiles, load_config
 from core.logger import console, set_level
 from core.logger import warning as log_warning
-from core.orchestrator.scan_job import ScanJob
+from core.orchestrator.parallel_executor import ParallelExecutor
+from core.orchestrator.retry_manager import RetryManager
+from core.orchestrator.scan_job import ScanJob, ScanJobStatus
 from core.orchestrator.scan_orchestrator import ScanOrchestrator
+from core.orchestrator.worker import Worker
 from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
 from core.target_loader import load_targets
-from core.task_manager import TaskManager
+from models.target import Target
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
@@ -162,20 +165,26 @@ def scan(
         "--no-plugins",
         help="Disable the plugin system for this run.",
     ),
-    task_threads: Optional[int] = typer.Option(
+    parallel_scan: Optional[bool] = typer.Option(
         None,
-        "--task-threads",
-        help="Parallel targets scanned at once, multi-target mode only (default: from config).",
+        "--parallel/--no-parallel",
+        help="Run multiple targets concurrently across a worker pool, multi-target mode "
+        "only (default: from config; Ders 30's parallel scan engine).",
     ),
-    task_retries: Optional[int] = typer.Option(
+    workers: Optional[int] = typer.Option(
         None,
-        "--task-retries",
-        help="Retry attempts per failed target, multi-target mode only (default: from config).",
+        "--workers",
+        help="Max targets scanned at once when --parallel is on (default: from config).",
     ),
-    task_timeout: Optional[float] = typer.Option(
+    job_timeout: Optional[float] = typer.Option(
         None,
-        "--task-timeout",
-        help="Max seconds per target before it's marked failed, multi-target mode only.",
+        "--job-timeout",
+        help="Max seconds a single target may run before being marked TIMEOUT, multi-target mode only.",
+    ),
+    job_retries: Optional[int] = typer.Option(
+        None,
+        "--job-retries",
+        help="Retry attempts for a target that fails or times out, multi-target mode only (default: from config).",
     ),
 ) -> None:
     show_banner()
@@ -185,6 +194,14 @@ def scan(
     def _set(section: str, key: str, value: Any) -> None:
         if value is not None:
             overrides.setdefault(section, {})[key] = value
+
+    def _set_nested(path: tuple[str, ...], value: Any) -> None:
+        if value is None:
+            return
+        cursor = overrides
+        for key in path[:-1]:
+            cursor = cursor.setdefault(key, {})
+        cursor[path[-1]] = value
 
     _set("scanner", "threads", threads)
     _set("scanner", "timeout", timeout)
@@ -200,9 +217,10 @@ def scan(
     _set("modules", "auth_session", auth_session_scan)
     _set("modules", "threat_intel", threat_intel_scan)
     _set("passive_recon", "enabled", passive_recon_scan)
-    _set("multi_target", "threads", task_threads)
-    _set("multi_target", "retries", task_retries)
-    _set("multi_target", "timeout", task_timeout)
+    _set_nested(("scan", "parallel", "enabled"), parallel_scan)
+    _set_nested(("scan", "parallel", "max_workers"), workers)
+    _set_nested(("scan", "parallel", "timeout"), job_timeout)
+    _set_nested(("scan", "parallel", "retry", "max_attempts"), job_retries)
     if no_plugins:
         overrides.setdefault("plugins", {})["enabled"] = False
 
@@ -913,11 +931,15 @@ def _scan_multi_target(
     output_format: str,
     output_file: Optional[Path],
 ) -> None:
+    parallel_cfg = config.scan.parallel
+    mode = "parallel" if parallel_cfg.enabled else "sequential"
+    workers = parallel_cfg.max_workers if parallel_cfg.enabled else 1
+    retry_attempts = parallel_cfg.retry.max_attempts if parallel_cfg.retry.enabled else 1
+
     console.print(
         f"[dim]Scan ID: {scan_id} | {len(jobs)} targets ({len(rejected)} rejected) | "
-        f"task_threads={config.multi_target.threads} "
-        f"task_retries={config.multi_target.retries} "
-        f"task_timeout={config.multi_target.timeout}s[/dim]"
+        f"mode={mode} workers={workers} "
+        f"job_timeout={parallel_cfg.timeout or 'none'}s job_retries={retry_attempts}[/dim]"
     )
 
     shared_plugin_manager = None
@@ -925,19 +947,32 @@ def _scan_multi_target(
         shared_plugin_manager = PluginManager()
         shared_plugin_manager.load_plugins()
 
-    def _scan_one(url: str) -> dict[str, Any]:
+    def _scan_one(target: Target) -> dict[str, Any]:
         return Scanner(config, plugin_manager=shared_plugin_manager).scan(
-            url, ports=parsed_ports, port_range=port_range
+            target.url, ports=parsed_ports, port_range=port_range
         )
 
-    manager = TaskManager(
-        scan_fn=_scan_one,
-        threads=config.multi_target.threads,
-        retries=config.multi_target.retries,
-        timeout=config.multi_target.timeout,
+    status_icon = {
+        ScanJobStatus.COMPLETED: "[green]✓[/green]",
+        ScanJobStatus.TIMEOUT: "[yellow]⚠[/yellow]",
+        ScanJobStatus.FAILED: "[red]✗[/red]",
+        ScanJobStatus.CANCELLED: "[red]✗[/red]",
+    }
+
+    def _on_job_complete(job: ScanJob) -> None:
+        icon = status_icon.get(job.status, "?")
+        suffix = "" if job.status == ScanJobStatus.COMPLETED else f" {job.status.value}"
+        console.print(f"{icon} {job.target.host}{suffix}")
+
+    worker = Worker(scan_fn=_scan_one, timeout=parallel_cfg.timeout)
+    retry_manager = RetryManager(worker=worker, max_attempts=retry_attempts, enabled=parallel_cfg.retry.enabled)
+    executor = ParallelExecutor(
+        retry_manager=retry_manager,
+        max_workers=workers,
         console=console,
+        on_job_complete=_on_job_complete,
     )
-    manager.run(jobs)
+    executor.run(jobs)
 
     written_reports = 0
     for job in jobs:
@@ -962,7 +997,7 @@ def _scan_multi_target(
         if shared_plugin_manager is not None:
             shared_plugin_manager.run_hook("on_after_report", {"target": label})
 
-    report = orchestrator.build_report(scan_id, jobs, rejected)
+    report = orchestrator.build_report(scan_id, jobs, rejected, mode=mode, workers=workers)
 
     summary_path = report_dir / "summary.json"
     _write_json(summary_path, report)
@@ -982,8 +1017,9 @@ def _scan_multi_target(
     result_table.add_column("Risk")
     result_table.add_column("Attempts")
     result_table.add_column("Duration (s)")
+    status_styles = {"COMPLETED": "green", "TIMEOUT": "yellow"}
     for entry in report["targets"]:
-        status_style = "green" if entry["status"] == "COMPLETED" else "red"
+        status_style = status_styles.get(entry["status"], "red")
         result_table.add_row(
             entry["host"],
             f"[{status_style}]{entry['status']}[/{status_style}]",
@@ -1006,8 +1042,10 @@ def _scan_multi_target(
     summary_table = Table(title="Scan Summary")
     summary_table.add_column("Metric")
     summary_table.add_column("Value")
+    summary_table.add_row("Mode", f"{summary['mode']} ({summary['workers']} workers)")
     summary_table.add_row("Targets Scanned", str(summary["total_targets"]))
     summary_table.add_row("Completed", str(summary["completed"]))
+    summary_table.add_row("Timeout", str(summary["timeout"]))
     summary_table.add_row("Failed", str(summary["failed"]))
     summary_table.add_row("Rejected", str(summary["rejected"]))
     summary_table.add_row("Overall Risk", summary["overall_risk"])

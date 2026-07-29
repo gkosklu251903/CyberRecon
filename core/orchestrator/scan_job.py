@@ -13,6 +13,7 @@ class ScanJobStatus(str, Enum):
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+    TIMEOUT = "TIMEOUT"
     CANCELLED = "CANCELLED"
 
 
@@ -54,6 +55,16 @@ class ScanJob:
         self.completed_at = _now_iso()
         self.error = error
         self.errors.append(error)
+
+    def mark_timeout(self, reason: str) -> None:
+        """Distinct from mark_failed (Ders 30 item 4/5): a target that never answered in
+        time is reported separately from one that errored outright, so a summary can
+        show "2 Completed / 1 Timeout / 1 Failed" instead of lumping timeouts into a
+        generic failure bucket."""
+        self.status = ScanJobStatus.TIMEOUT
+        self.completed_at = _now_iso()
+        self.error = reason
+        self.errors.append(reason)
 
     def mark_cancelled(self) -> None:
         self.status = ScanJobStatus.CANCELLED

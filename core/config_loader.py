@@ -90,24 +90,30 @@ class PassiveReconSettings:
 
 
 @dataclass
+class RetrySettings:
+    enabled: bool = True
+    max_attempts: int = DEFAULT_TASK_RETRIES
+
+
+@dataclass
+class ParallelSettings:
+    """Ders 30's parallel scan engine settings - concurrency *across* targets. Distinct
+    from ScannerSettings.threads/retries, which control concurrency *within* a single
+    target's scan (port probing, content discovery)."""
+
+    enabled: bool = True
+    max_workers: int = DEFAULT_TASK_THREADS
+    timeout: Optional[float] = DEFAULT_TASK_TIMEOUT
+    retry: RetrySettings = field(default_factory=RetrySettings)
+
+
+@dataclass
 class ScanSettings:
     mode: str = "single"
     allowed_domains: List[str] = field(default_factory=list)
     allow_subdomains: bool = True
     default_targets: List[str] = field(default_factory=list)
-
-
-@dataclass
-class MultiTargetSettings:
-    """Task-manager settings for scanning several targets in parallel.
-
-    Distinct from ScannerSettings.threads/retries, which control concurrency
-    *within* a single target's scan (port probing, content discovery).
-    """
-
-    threads: int = DEFAULT_TASK_THREADS
-    retries: int = DEFAULT_TASK_RETRIES
-    timeout: float = DEFAULT_TASK_TIMEOUT
+    parallel: ParallelSettings = field(default_factory=ParallelSettings)
 
 
 @dataclass
@@ -119,7 +125,6 @@ class AppConfig:
     logging: LoggingSettings = field(default_factory=LoggingSettings)
     passive_recon: PassiveReconSettings = field(default_factory=PassiveReconSettings)
     scan: ScanSettings = field(default_factory=ScanSettings)
-    multi_target: MultiTargetSettings = field(default_factory=MultiTargetSettings)
     profile: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
 
@@ -323,6 +328,9 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         ),
     )
 
+    scan_parallel_raw = scan_raw.get("parallel") or {}
+    scan_retry_raw = scan_parallel_raw.get("retry") or {}
+
     scan = ScanSettings(
         mode=str(
             _coerce(scan_raw, "mode", str, "single", warnings, "scan.mode", allowed={"single", "multi"})
@@ -330,39 +338,41 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         allowed_domains=_coerce_string_list(scan_raw, "allowed_domains", warnings, "scan.allowed_domains"),
         allow_subdomains=_coerce(scan_raw, "allow_subdomains", bool, True, warnings, "scan.allow_subdomains"),
         default_targets=_coerce_string_list(scan_raw, "default_targets", warnings, "scan.default_targets"),
-    )
-
-    multi_target_raw = raw.get("multi_target") or {}
-    multi_target = MultiTargetSettings(
-        threads=_coerce(
-            multi_target_raw,
-            "threads",
-            int,
-            DEFAULT_TASK_THREADS,
-            warnings,
-            "multi_target.threads",
-            minimum=1,
-            maximum=200,
-        ),
-        retries=_coerce(
-            multi_target_raw,
-            "retries",
-            int,
-            DEFAULT_TASK_RETRIES,
-            warnings,
-            "multi_target.retries",
-            minimum=0,
-            maximum=10,
-        ),
-        timeout=_coerce(
-            multi_target_raw,
-            "timeout",
-            float,
-            DEFAULT_TASK_TIMEOUT,
-            warnings,
-            "multi_target.timeout",
-            minimum=1,
-            maximum=3600,
+        parallel=ParallelSettings(
+            enabled=_coerce(scan_parallel_raw, "enabled", bool, True, warnings, "scan.parallel.enabled"),
+            max_workers=_coerce(
+                scan_parallel_raw,
+                "max_workers",
+                int,
+                DEFAULT_TASK_THREADS,
+                warnings,
+                "scan.parallel.max_workers",
+                minimum=1,
+                maximum=200,
+            ),
+            timeout=_coerce(
+                scan_parallel_raw,
+                "timeout",
+                float,
+                DEFAULT_TASK_TIMEOUT,
+                warnings,
+                "scan.parallel.timeout",
+                minimum=1,
+                maximum=3600,
+            ),
+            retry=RetrySettings(
+                enabled=_coerce(scan_retry_raw, "enabled", bool, True, warnings, "scan.parallel.retry.enabled"),
+                max_attempts=_coerce(
+                    scan_retry_raw,
+                    "max_attempts",
+                    int,
+                    DEFAULT_TASK_RETRIES,
+                    warnings,
+                    "scan.parallel.retry.max_attempts",
+                    minimum=1,
+                    maximum=10,
+                ),
+            ),
         ),
     )
 
@@ -374,7 +384,6 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         logging=logging_settings,
         passive_recon=passive_recon,
         scan=scan,
-        multi_target=multi_target,
         profile=profile,
         warnings=warnings,
     )

@@ -18,3 +18,15 @@ scan:
   allow_subdomains: true
 
   default_targets: []    # used when the CLI is run with no target arguments at all
+
+  # Ders 30's parallel scan engine - concurrency *across* targets. Distinct from
+  # scanner.threads in config.yaml, which controls concurrency *within* one target's
+  # scan (port probing, content discovery).
+  parallel:
+    enabled: true
+    max_workers: 10
+    timeout: 60         # seconds a single target may run before being marked TIMEOUT
+
+    retry:
+      enabled: true
+      max_attempts: 3
