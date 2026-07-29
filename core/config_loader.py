@@ -12,6 +12,7 @@ from core.constants import DEFAULT_LOG_LEVEL, DEFAULT_THREADS, DEFAULT_TIMEOUT
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
 DEFAULT_CONFIG_PATH = CONFIG_DIR / "config.yaml"
 PROFILES_DIR = CONFIG_DIR / "profiles"
+PASSIVE_RECON_CONFIG_PATH = CONFIG_DIR / "passive_recon.yaml"
 
 DEFAULT_RETRIES = 1
 DEFAULT_USER_AGENT = "CyberRecon/3.0"
@@ -67,6 +68,27 @@ class LoggingSettings:
 
 
 @dataclass
+class PassiveReconSourcesSettings:
+    dns: bool = True
+    certificates: bool = True
+    threat_intel: bool = True
+
+
+@dataclass
+class PassiveReconScopeSettings:
+    allowed_domains: List[str] = field(default_factory=list)
+    allow_subdomains: bool = True
+
+
+@dataclass
+class PassiveReconSettings:
+    enabled: bool = True
+    sources: PassiveReconSourcesSettings = field(default_factory=PassiveReconSourcesSettings)
+    scope: PassiveReconScopeSettings = field(default_factory=PassiveReconScopeSettings)
+    minimum_confidence: float = 0.60
+
+
+@dataclass
 class MultiTargetSettings:
     """Task-manager settings for scanning several targets in parallel.
 
@@ -86,6 +108,7 @@ class AppConfig:
     reports: ReportsSettings = field(default_factory=ReportsSettings)
     plugins: PluginsSettings = field(default_factory=PluginsSettings)
     logging: LoggingSettings = field(default_factory=LoggingSettings)
+    passive_recon: PassiveReconSettings = field(default_factory=PassiveReconSettings)
     multi_target: MultiTargetSettings = field(default_factory=MultiTargetSettings)
     profile: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
@@ -184,6 +207,7 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
     reports_raw = raw.get("reports") or {}
     plugins_raw = raw.get("plugins") or {}
     logging_raw = raw.get("logging") or {}
+    passive_recon_raw = raw.get("passive_recon") or {}
 
     scanner = ScannerSettings(
         threads=_coerce(
@@ -238,6 +262,52 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         ).upper(),
     )
 
+    passive_recon_sources_raw = passive_recon_raw.get("sources") or {}
+    passive_recon_scope_raw = passive_recon_raw.get("scope") or {}
+    allowed_domains_raw = passive_recon_scope_raw.get("allowed_domains")
+    if isinstance(allowed_domains_raw, list):
+        allowed_domains = [str(item).strip() for item in allowed_domains_raw if str(item).strip()]
+    else:
+        if allowed_domains_raw is not None:
+            warnings.append(
+                "Invalid passive_recon.scope.allowed_domains value -> using default value ([])"
+            )
+        allowed_domains = []
+
+    passive_recon = PassiveReconSettings(
+        enabled=_coerce(passive_recon_raw, "enabled", bool, True, warnings, "passive_recon.enabled"),
+        sources=PassiveReconSourcesSettings(
+            dns=_coerce(passive_recon_sources_raw, "dns", bool, True, warnings, "passive_recon.sources.dns"),
+            certificates=_coerce(
+                passive_recon_sources_raw, "certificates", bool, True, warnings, "passive_recon.sources.certificates"
+            ),
+            threat_intel=_coerce(
+                passive_recon_sources_raw, "threat_intel", bool, True, warnings, "passive_recon.sources.threat_intel"
+            ),
+        ),
+        scope=PassiveReconScopeSettings(
+            allowed_domains=allowed_domains,
+            allow_subdomains=_coerce(
+                passive_recon_scope_raw,
+                "allow_subdomains",
+                bool,
+                True,
+                warnings,
+                "passive_recon.scope.allow_subdomains",
+            ),
+        ),
+        minimum_confidence=_coerce(
+            passive_recon_raw.get("confidence") or {},
+            "minimum",
+            float,
+            0.60,
+            warnings,
+            "passive_recon.confidence.minimum",
+            minimum=0.0,
+            maximum=1.0,
+        ),
+    )
+
     multi_target_raw = raw.get("multi_target") or {}
     multi_target = MultiTargetSettings(
         threads=_coerce(
@@ -278,6 +348,7 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         reports=reports,
         plugins=plugins,
         logging=logging_settings,
+        passive_recon=passive_recon,
         multi_target=multi_target,
         profile=profile,
         warnings=warnings,
@@ -290,9 +361,11 @@ def load_config(
     config_path: Optional[Path] = None,
     environ: Optional[Dict[str, str]] = None,
 ) -> AppConfig:
-    """Load configuration with precedence: defaults < config.yaml < profile < env < CLI overrides."""
+    """Load configuration with precedence:
+    defaults < config.yaml < passive_recon.yaml < profile < env < CLI overrides."""
     warnings: List[str] = []
     raw = _load_yaml(config_path or DEFAULT_CONFIG_PATH)
+    raw = _deep_merge(raw, _load_yaml(PASSIVE_RECON_CONFIG_PATH))
 
     if profile:
         profile_path = PROFILES_DIR / f"{profile}.yaml"

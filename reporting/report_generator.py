@@ -92,4 +92,5 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         "decision_engine": scan_result.get("decision_engine", {}),
         "graph": scan_result.get("graph", {}),
         "threat_intelligence": scan_result.get("threat_intel", {}),
+        "passive_recon": scan_result.get("passive_recon", {}),
     }

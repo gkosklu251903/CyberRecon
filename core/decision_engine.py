@@ -69,6 +69,7 @@ class RuleBasedDecisionEngine:
         owasp_category_summary = self.owasp_engine.category_summary(owasp_mappings)
         owasp_coverage = self.owasp_engine.coverage(owasp_mappings)
         intelligence = self._correlate_intelligence(mitre_mappings, owasp_mappings)
+        passive_recon_summary = reports.get("passive_recon", {}).get("summary", {})
 
         merged_findings = self._merge_findings(decision_report.get("findings", []), rule_matches)
         priority_findings = merged_findings[:TOP_FINDINGS_LIMIT]
@@ -102,6 +103,7 @@ class RuleBasedDecisionEngine:
             "owasp_category_summary": owasp_category_summary,
             "owasp_coverage": owasp_coverage,
             "intelligence": intelligence,
+            "passive_recon_summary": passive_recon_summary,
             "summary": {
                 "overall_risk": overall_risk,
                 "attack_surface_score": attack_surface_score,

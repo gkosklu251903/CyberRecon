@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
 from core.config_loader import AppConfig
+from core.passive_recon.pipeline import EMPTY_PASSIVE_RECON_REPORT
 from models.scan_context import ScanContext
 from models.scan_result import EMPTY_PORT_REPORT
 from models.threat_intel import EMPTY_THREAT_INTEL_REPORT
@@ -78,6 +79,19 @@ def build_pipeline(
             dns_records=network_report.get("dns_records", {}),
             headers=ctx.raw_headers,
             reverse_dns=network_report.get("reverse_dns", {}),
+        )
+
+    def _run_passive_recon(ctx: ScanContext) -> Dict[str, Any]:
+        network_report = ctx.reports.get("network", {})
+        threat_intel_report = ctx.reports.get("threat_intel", {})
+        status_code = getattr(ctx.http, "status_code", None)
+        primary_target_active = status_code is not None and status_code < 400
+        return scanner.passive_recon_pipeline.run(
+            target_domain=network_report.get("domain") or ctx.target,
+            network_report=network_report,
+            threat_intel_report=threat_intel_report,
+            scope_config=scanner.passive_recon_scope_config,
+            primary_target_active=primary_target_active,
         )
 
     def _run_decision_engine(ctx: ScanContext) -> Dict[str, Any]:
@@ -162,6 +176,13 @@ def build_pipeline(
             depends_on=["network"],
         ),
         AnalyzerStep(
+            name="passive_recon",
+            run=_run_passive_recon,
+            empty_result=dict(EMPTY_PASSIVE_RECON_REPORT),
+            enabled=config.passive_recon.enabled,
+            depends_on=["threat_intel"],
+        ),
+        AnalyzerStep(
             name="scoring",
             run=_run_scoring,
             empty_result={},
@@ -206,7 +227,7 @@ def build_pipeline(
                     "recommendations_count": 0,
                 },
             },
-            depends_on=["scoring", "threat_intel"],
+            depends_on=["scoring", "threat_intel", "passive_recon"],
         ),
         AnalyzerStep(
             name="graph",
@@ -218,6 +239,6 @@ def build_pipeline(
                 "top_risk_nodes": [],
                 "attack_paths": [],
             },
-            depends_on=["decision_engine", "threat_intel"],
+            depends_on=["decision_engine", "threat_intel", "passive_recon"],
         ),
     ]

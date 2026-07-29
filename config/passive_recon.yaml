@@ -1,0 +1,21 @@
+# Passive Recon Engine settings (Ders 28). Merged into the main config under the
+# `passive_recon` key - see core/config_loader.py's precedence chain.
+#
+# `scope.allowed_domains` is optional: the pipeline always includes the scanned target
+# itself, so an empty list here just means "only the target and its subdomains are in
+# scope" (the safe default). List additional domains here for multi-domain engagements.
+
+passive_recon:
+  enabled: true
+
+  sources:
+    dns: true
+    certificates: true
+    threat_intel: true
+
+  scope:
+    allowed_domains: []
+    allow_subdomains: true
+
+  confidence:
+    minimum: 0.60

@@ -50,6 +50,7 @@ class RelationshipEngine:
         self._add_api_endpoints(graph, domain_id, reports.get("api_discovery", {}))
         self._add_authentication(graph, domain_id, reports.get("auth_session", {}))
         self._add_threat_intelligence(graph, domain_id, ip_ids, reports.get("threat_intel", {}))
+        self._annotate_with_passive_recon(graph, reports.get("passive_recon", {}))
         self._add_findings(graph, domain_id, decision_engine_report.get("priority_findings", []))
         self._add_recommendations(graph, domain_id, decision_engine_report.get("recommendations", []))
 
@@ -231,6 +232,49 @@ class RelationshipEngine:
             if not graph.has_node(node_id):
                 graph.add_node(GraphNode(id=node_id, type="subdomain", name=hostname, attributes=subdomain))
             graph.add_edge(GraphEdge(source=domain_id, relationship="has_subdomain", target=node_id))
+
+    def _annotate_with_passive_recon(self, graph: SecurityGraph, passive_recon_report: Dict[str, Any]) -> None:
+        """Stamps each already-existing node with the scope/confidence/status verdict
+        Ders 28's Passive Recon pipeline computed for it (Ders 28 item 10) - creates no
+        new nodes/edges, since Ders 27's threat_intel step already built them. Lets a
+        graph query filter down to "in-scope, high-confidence" assets only."""
+        assets = passive_recon_report.get("assets", {})
+
+        for asset in assets.get("domains", []):
+            domain_nodes = graph.nodes_by_type("domain")
+            if domain_nodes:
+                # The Domain node's id is keyed by the raw scan target (e.g. a full URL),
+                # not the normalized hostname passive_recon uses as its asset value - so
+                # unlike every other asset type below, this can't be looked up by id.
+                self._merge_passive_recon_attributes(graph, domain_nodes[0], asset)
+
+        for group, node_type in (
+            ("subdomains", "subdomain"),
+            ("ips", "ip"),
+            ("asns", "asn"),
+            ("certificates", "certificate"),
+            ("organizations", "organization"),
+        ):
+            for asset in assets.get(group, []):
+                node_id = make_node_id(node_type, asset.get("value", ""))
+                existing = graph.get_node(node_id)
+                if existing is not None:
+                    self._merge_passive_recon_attributes(graph, existing, asset)
+
+    def _merge_passive_recon_attributes(
+        self, graph: SecurityGraph, node: GraphNode, asset: Dict[str, Any]
+    ) -> None:
+        merged_attributes = dict(node.attributes)
+        merged_attributes.update(
+            {
+                "scope": asset.get("scope"),
+                "confidence": asset.get("confidence"),
+                "confidence_label": asset.get("confidence_label"),
+                "status": asset.get("status"),
+                "sources": asset.get("sources", []),
+            }
+        )
+        graph.add_node(GraphNode(id=node.id, type=node.type, name=node.name, attributes=merged_attributes))
 
     def _parent_for_category(self, graph: SecurityGraph, domain_id: str, category: Optional[str]) -> str:
         node_type = CATEGORY_TO_NODE_TYPE.get(category or "", "domain")

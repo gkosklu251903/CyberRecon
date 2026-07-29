@@ -150,6 +150,13 @@ def scan(
         "reverse DNS, certificate SAN, CDN detection, passive subdomains; default: from "
         "config/profile).",
     ),
+    passive_recon_scan: Optional[bool] = typer.Option(
+        None,
+        "--passive-recon/--no-passive-recon",
+        help="Enable/disable the passive recon asset inventory (domain/subdomain/IP/ASN/"
+        "certificate/organization discovery, deduplication, scope control; default: from "
+        "config/profile).",
+    ),
     no_plugins: bool = typer.Option(
         False,
         "--no-plugins",
@@ -192,6 +199,7 @@ def scan(
     _set("modules", "tech_fingerprint", tech_fingerprint_scan)
     _set("modules", "auth_session", auth_session_scan)
     _set("modules", "threat_intel", threat_intel_scan)
+    _set("passive_recon", "enabled", passive_recon_scan)
     _set("multi_target", "threads", task_threads)
     _set("multi_target", "retries", task_retries)
     _set("multi_target", "timeout", task_timeout)
@@ -285,7 +293,8 @@ def scan(
             "api_discovery": result["api_report"],
             "tech_fingerprint": result["tech_fingerprint_report"],
             "auth_session": result["auth_session_report"],
-            "threat_intel": result["threat_intel_report"],
+            "threat_intel": result["threat_intel"],
+            "passive_recon": result["passive_recon"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -330,7 +339,8 @@ def scan(
     _print_api_discovery_tables(result.get("api_report", {}))
     _print_tech_fingerprint_tables(result.get("tech_fingerprint_report", {}))
     _print_auth_session_tables(result.get("auth_session_report", {}))
-    _print_threat_intel_tables(result.get("threat_intel_report", {}))
+    _print_threat_intel_tables(result.get("threat_intel", {}))
+    _print_passive_recon_tables(result.get("passive_recon", {}))
 
     network = result["network_report"]
     dns_table = Table(title="DNS Information")
@@ -828,6 +838,43 @@ def _print_threat_intel_tables(threat_intel_report: dict[str, Any]) -> None:
         for entry in passive_subdomains:
             subdomain_table.add_row(
                 entry.get("hostname", "-"), entry.get("source", "-"), f"{entry.get('confidence', 0.0):.2f}"
+            )
+        console.print(subdomain_table)
+
+
+def _print_passive_recon_tables(passive_recon_report: dict[str, Any]) -> None:
+    if not passive_recon_report:
+        return
+
+    summary = passive_recon_report.get("summary", {})
+    summary_table = Table(title="Passive Recon Summary")
+    summary_table.add_column("Field")
+    summary_table.add_column("Value")
+    summary_table.add_row("Total Assets", str(summary.get("total_assets", 0)))
+    summary_table.add_row("Domains", str(summary.get("domains", 0)))
+    summary_table.add_row("Subdomains", str(summary.get("subdomains", 0)))
+    summary_table.add_row("IPs", str(summary.get("ips", 0)))
+    summary_table.add_row("ASNs", str(summary.get("asns", 0)))
+    summary_table.add_row("Certificates", str(summary.get("certificates", 0)))
+    summary_table.add_row("Organizations", str(summary.get("organizations", 0)))
+    summary_table.add_row("In Scope", str(summary.get("in_scope", 0)))
+    summary_table.add_row("Out of Scope", str(summary.get("out_of_scope", 0)))
+    console.print(summary_table)
+
+    assets = passive_recon_report.get("assets", {})
+    subdomains = assets.get("subdomains", [])
+    if subdomains:
+        subdomain_table = Table(title="Passive Recon Assets - Subdomains")
+        subdomain_table.add_column("Hostname")
+        subdomain_table.add_column("Scope")
+        subdomain_table.add_column("Confidence")
+        subdomain_table.add_column("Sources")
+        for asset in subdomains:
+            subdomain_table.add_row(
+                asset.get("value", "-"),
+                asset.get("scope", "-"),
+                asset.get("confidence_label", "-"),
+                ", ".join(asset.get("sources", [])) or "-",
             )
         console.print(subdomain_table)
 

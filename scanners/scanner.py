@@ -10,6 +10,8 @@ from core.decision_engine import RuleBasedDecisionEngine
 from core.event_bus import EventBus
 from core.graph_engine import GraphEngine
 from core.logger import warning as log_warning
+from core.passive_recon.pipeline import PassiveReconPipeline
+from core.passive_recon.scope_manager import ScopeConfig
 from core.pipeline import build_pipeline
 from core.relationship_engine import RelationshipEngine
 from core.threat_intel_engine import ThreatIntelEngine
@@ -61,6 +63,11 @@ class Scanner:
         self.rule_based_decision_engine = RuleBasedDecisionEngine()
         self.relationship_engine = RelationshipEngine()
         self.threat_intel_engine = ThreatIntelEngine()
+        self.passive_recon_pipeline = PassiveReconPipeline()
+        self.passive_recon_scope_config = ScopeConfig(
+            allowed_domains=list(self.config.passive_recon.scope.allowed_domains),
+            allow_subdomains=self.config.passive_recon.scope.allow_subdomains,
+        )
         self.graph_engine = GraphEngine()
         self.attack_surface_graph = AttackSurfaceGraph()
         self.graph_renderer = GraphRenderer()
