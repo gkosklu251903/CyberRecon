@@ -1,4 +1,8 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
+
+from core.correlation.correlation_engine import AssetFindingCorrelationEngine
+from core.correlation.correlation_graph import CorrelationGraphBuilder
+from models.finding_lifecycle import FindingLifecycle
 
 SEVERITY_LEVELS = ("Critical", "High", "Medium", "Low")
 
@@ -12,12 +16,27 @@ def _severity_counts(findings: list) -> Dict[str, int]:
     return counts
 
 
-def build_report(scan_result: Dict[str, Any], historical: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def build_report(
+    scan_result: Dict[str, Any],
+    historical: Optional[Dict[str, Any]] = None,
+    lifecycles: Optional[List[FindingLifecycle]] = None,
+) -> Dict[str, Any]:
     secret_discovery_report = scan_result.get("secret_discovery_report", {})
     secret_findings = secret_discovery_report.get("decision_payload", {}).get("findings", [])
     api_report = scan_result.get("api_report", {})
     tech_fingerprint_report = scan_result.get("tech_fingerprint_report", {})
     auth_session_report = scan_result.get("auth_session_report", {})
+
+    # Ders 33: Asset & Finding Correlation 2.0 - groups the same priority_findings the
+    # Knowledge Graph (scan_result["graph"]) and Ders 31's condition-chains already scored
+    # by asset, folding in Ders 32's finding lifecycles for historical persistence.
+    decision_engine_report = scan_result.get("decision_engine", {}) or {}
+    asset_correlation_results = AssetFindingCorrelationEngine().correlate(
+        findings=decision_engine_report.get("priority_findings", []),
+        target=scan_result.get("target", ""),
+        condition_correlations=(decision_engine_report.get("advanced_risk", {}) or {}).get("correlations", []),
+        lifecycles=lifecycles or [],
+    )
 
     return {
         "target": scan_result["target"],
@@ -94,4 +113,6 @@ def build_report(scan_result: Dict[str, Any], historical: Optional[Dict[str, Any
         "threat_intelligence": scan_result.get("threat_intel", {}),
         "passive_recon": scan_result.get("passive_recon", {}),
         "historical": historical if historical is not None else {"available": False},
+        "asset_correlation": [result.to_dict() for result in asset_correlation_results],
+        "correlation_graph": CorrelationGraphBuilder().build(asset_correlation_results),
     }

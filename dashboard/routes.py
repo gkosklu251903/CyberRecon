@@ -115,7 +115,9 @@ async def _run_scan_job(scan_id: str, payload: ScanCreateRequest) -> None:
     history_manager.record(target=history_target, scan_result=result, scan_id=scan_id)
     historical = history_manager.compare(history_target)
 
-    report_payload = build_report(result, historical=historical)
+    report_payload = build_report(
+        result, historical=historical, lifecycles=history_manager.get_lifecycles(history_target)
+    )
     scan_dir = store.REPORTS_DIR / scan_id
     scan_dir.mkdir(parents=True, exist_ok=True)
 
@@ -205,6 +207,29 @@ async def api_history(target: str) -> Dict[str, Any]:
         "target": target,
         "scans": [snapshot.to_dict() for snapshot in history_manager.get_history(target)],
         "comparison": history_manager.compare(target),
+    }
+
+
+@api_router.get("/scan/{scan_id}/correlation")
+async def api_scan_correlation(scan_id: str) -> Dict[str, Any]:
+    """Ders 33 item 14: the per-asset correlation breakdown + correlation graph already
+    computed into that scan's saved report.json by reporting.build_report - read back
+    rather than recomputed, same as every other per-scan dashboard read."""
+    scan = store.get_scan(scan_id)
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan not found.")
+    report_json_path = scan.get("report_json_path")
+    if not report_json_path or not Path(report_json_path).exists():
+        raise HTTPException(status_code=404, detail="Report not available for this scan yet.")
+
+    with Path(report_json_path).open("r", encoding="utf-8") as handle:
+        report_payload = json.load(handle)
+
+    return {
+        "scan_id": scan_id,
+        "target": scan.get("target"),
+        "asset_correlation": report_payload.get("asset_correlation", []),
+        "correlation_graph": report_payload.get("correlation_graph", {"nodes": [], "edges": []}),
     }
 
 

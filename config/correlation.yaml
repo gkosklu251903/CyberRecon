@@ -1,0 +1,110 @@
+# Asset & Finding Correlation 2.0 (Ders 33).
+#
+# core/risk/correlation_engine.py (Ders 31) already correlates findings by *condition*
+# ("public_swagger_exposed + missing_authentication"). This file configures a second,
+# structural correlation layer on top of that: how findings relate to each other via the
+# asset they sit on, the technology/endpoint/service they share, and whether they've
+# persisted across scans (Ders 32's history) - core/correlation/ is what reads this.
+
+# Per-type weight (Ders 33 item 8, "avantajı: Python koduna dokunmadan yeni correlation
+# kuralları ekleyebilmek") and confidence (item 7 - how certain the relationship is, not
+# how risky it is). A shared asset is a fact (100%); a shared technology guess is not.
+correlation_rules:
+  - id: CORR2-001
+    type: SAME_ASSET
+    label: "these findings sit on the same asset"
+    weight: 1.0
+    confidence: 1.0
+
+  - id: CORR2-002
+    type: SAME_TECHNOLOGY
+    label: "these findings relate to the same detected technology"
+    weight: 0.7
+    confidence: 0.85
+
+  - id: CORR2-003
+    type: SAME_ENDPOINT
+    label: "these findings relate to the same API surface"
+    weight: 0.8
+    confidence: 0.9
+
+  - id: CORR2-004
+    type: SAME_SERVICE
+    label: "these findings relate to the same exposed network service"
+    weight: 0.75
+    confidence: 0.9
+
+  - id: CORR2-005
+    type: SAME_CATEGORY
+    label: "these findings belong to the same finding category"
+    weight: 0.6
+    confidence: 0.8
+
+  - id: CORR2-006
+    type: RELATED_FINDING
+    label: "these findings are part of a known condition-correlation chain"
+    weight: 0.65
+    confidence: 0.72
+
+  - id: CORR2-007
+    type: HISTORICAL
+    label: "this finding has persisted across scans"
+    weight: 0.8
+    confidence: 0.95
+
+  - id: CORR2-008
+    type: DEPENDENCY
+    label: "one finding's asset depends on the other being exposed"
+    weight: 0.5
+    confidence: 0.6
+
+# Correlation score contribution per type (Ders 33 item 9) - summed (capped at 100) for
+# every relationship type actually detected on an asset. Distinct from `weight` above:
+# `weight` is used for the Risk Engine's weighted combination (item 10), this is the
+# simpler additive "how strong is the relationship overall" score from the worked example.
+score_points:
+  SAME_ASSET: 30
+  SAME_TECHNOLOGY: 15
+  SAME_ENDPOINT: 20
+  SAME_SERVICE: 15
+  SAME_CATEGORY: 10
+  RELATED_FINDING: 15
+  HISTORICAL: 10
+  DEPENDENCY: 10
+
+# DEPENDENCY detection (item 6): a finding in `requires` category only makes sense to flag
+# as a dependency if a finding in `depends_on` is also present in the same asset group -
+# e.g. an exposed Service is worse when the origin has no CDN/Network protection in front
+# of it.
+dependency_pairs:
+  - depends_on: Service
+    requires: Network
+  - depends_on: API
+    requires: AuthSession
+
+# Ders 33 item 10: combine Finding Risk + Correlation Score + Historical Context + Asset
+# Criticality (config/risk.yaml's own asset_criticality/asset_criticality_points) into one
+# priority. Per-factor ceilings, must sum to 100 - same "weights sum to a 0-100 scale"
+# convention config/risk.yaml already uses.
+combine_weights:
+  finding_risk: 40
+  correlation: 25
+  historical: 15
+  asset_criticality: 20
+
+# FindingLifecycle.status (models/finding_lifecycle.py) -> percentage of the `historical`
+# weight above. A finding seen for the first time contributes nothing here; the more scans
+# it has survived, the stronger its historical signal.
+historical_status_percent:
+  NEW: 0
+  ACTIVE: 50
+  PERSISTENT: 100
+  RESOLVED: 0
+
+# Final combined score -> priority band, same shape as config/risk.yaml's score_bands.
+priority_bands:
+  - {max: 19, priority: INFO}
+  - {max: 39, priority: LOW}
+  - {max: 59, priority: MEDIUM}
+  - {max: 79, priority: HIGH}
+  - {max: 100, priority: CRITICAL}

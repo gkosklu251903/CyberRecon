@@ -294,7 +294,9 @@ def scan(
     if historical.get("available"):
         _print_risk_trend(historical)
 
-    report_payload = build_report(result, historical=historical)
+    report_payload = build_report(
+        result, historical=historical, lifecycles=history_manager.get_lifecycles(jobs[0].target.host)
+    )
 
     if scanner.plugin_manager is not None:
         scanner.plugin_manager.run_hook("on_before_report", {"target": target})
@@ -1010,7 +1012,9 @@ def _scan_multi_target(
         label = job.target.host
         history_manager.record(target=label, scan_result=job.result, scan_id=job.job_id)
         historical = history_manager.compare(label)
-        report_payload = build_report(job.result, historical=historical)
+        report_payload = build_report(
+            job.result, historical=historical, lifecycles=history_manager.get_lifecycles(label)
+        )
 
         if shared_plugin_manager is not None:
             shared_plugin_manager.run_hook("on_before_report", {"target": label})
