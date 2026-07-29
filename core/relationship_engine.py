@@ -1,0 +1,215 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from core.mitre_mapper import MitreMapper
+from core.owasp_mapper import OwaspMapper
+from models.graph_edge import GraphEdge
+from models.graph_node import GraphNode, make_node_id
+from models.scan_context import ScanContext
+from models.security_graph import SecurityGraph
+
+# Maps a Finding/Recommendation's `category` (already assigned by decision_engine/engine.py
+# and core/decision_engine.py's RULE_ID_PREFIX_CATEGORY) to the node type it should attach
+# to. A category with no dedicated node type - or one where the scan didn't produce that
+# node (e.g. "CMS" but no CMS was detected) - falls back to the Domain node.
+CATEGORY_TO_NODE_TYPE = {
+    "Header": "domain",
+    "Service": "service",
+    "Content": "domain",
+    "WebAnalysis": "domain",
+    "SecretDiscovery": "domain",
+    "API": "api",
+    "TechFingerprint": "technology",
+    "AuthSession": "authentication",
+    "CMS": "cms",
+    "Network": "domain",
+    "RuleEngine": "domain",
+}
+
+
+class RelationshipEngine:
+    """Builds a SecurityGraph out of everything a scan already produced - the raw
+    per-module reports in ScanContext.reports plus the decision_engine report from
+    Ders 22-25 (priority_findings/recommendations, each already carrying OWASP/MITRE ids).
+    No new signal extraction: every node/edge here traces back to a real field already
+    computed elsewhere in the pipeline."""
+
+    def __init__(self, mitre_mapper: Optional[MitreMapper] = None, owasp_mapper: Optional[OwaspMapper] = None) -> None:
+        self.mitre_mapper = mitre_mapper or MitreMapper()
+        self.owasp_mapper = owasp_mapper or OwaspMapper()
+
+    def build(self, target: str, context: ScanContext, decision_engine_report: Dict[str, Any]) -> SecurityGraph:
+        graph = SecurityGraph()
+        reports = context.reports
+
+        domain_id = self._add_domain(graph, target)
+        ip_ids = self._add_ips(graph, domain_id, reports.get("network", {}))
+        self._add_ports_and_services(graph, ip_ids, reports.get("ports", {}))
+        self._add_technologies(graph, domain_id, reports.get("technology", {}), reports.get("tech_fingerprint", {}))
+        self._add_api_endpoints(graph, domain_id, reports.get("api_discovery", {}))
+        self._add_authentication(graph, domain_id, reports.get("auth_session", {}))
+        self._add_findings(graph, domain_id, decision_engine_report.get("priority_findings", []))
+        self._add_recommendations(graph, domain_id, decision_engine_report.get("recommendations", []))
+
+        return graph
+
+    def _add_domain(self, graph: SecurityGraph, target: str) -> str:
+        node_id = make_node_id("domain", target)
+        graph.add_node(GraphNode(id=node_id, type="domain", name=target))
+        return node_id
+
+    def _add_ips(self, graph: SecurityGraph, domain_id: str, network_report: Dict[str, Any]) -> List[str]:
+        ip_ids: List[str] = []
+        for ip in network_report.get("ip_addresses", []):
+            node_id = make_node_id("ip", ip)
+            graph.add_node(GraphNode(id=node_id, type="ip", name=ip))
+            graph.add_edge(GraphEdge(source=domain_id, relationship="resolves_to", target=node_id))
+            ip_ids.append(node_id)
+        return ip_ids
+
+    def _add_ports_and_services(self, graph: SecurityGraph, ip_ids: List[str], port_report: Dict[str, Any]) -> None:
+        if not ip_ids:
+            return
+        primary_ip_id = ip_ids[0]
+
+        for entry in port_report.get("ports", []):
+            if entry.get("status") != "OPEN":
+                continue
+            port_number = entry.get("port")
+            port_node_id = make_node_id("port", str(port_number))
+            graph.add_node(
+                GraphNode(id=port_node_id, type="port", name=str(port_number), attributes={"status": "OPEN"})
+            )
+            graph.add_edge(GraphEdge(source=primary_ip_id, relationship="exposes", target=port_node_id))
+
+            service_name = (entry.get("service_info") or {}).get("service")
+            if service_name:
+                service_node_id = make_node_id("service", service_name)
+                graph.add_node(GraphNode(id=service_node_id, type="service", name=service_name))
+                graph.add_edge(GraphEdge(source=port_node_id, relationship="runs", target=service_node_id))
+
+    def _add_technologies(
+        self,
+        graph: SecurityGraph,
+        domain_id: str,
+        technology_report: Dict[str, Any],
+        tech_fingerprint_report: Dict[str, Any],
+    ) -> None:
+        for tech in technology_report.get("technologies", []):
+            name = tech.get("name")
+            if not name:
+                continue
+            node_id = make_node_id("technology", name)
+            graph.add_node(GraphNode(id=node_id, type="technology", name=name, attributes=tech))
+            graph.add_edge(GraphEdge(source=domain_id, relationship="uses", target=node_id))
+
+        cms = tech_fingerprint_report.get("cms", {}) or {}
+        detected_cms = cms.get("detected")
+        if detected_cms:
+            node_id = make_node_id("cms", detected_cms)
+            graph.add_node(GraphNode(id=node_id, type="cms", name=detected_cms, attributes=cms))
+            graph.add_edge(GraphEdge(source=domain_id, relationship="uses", target=node_id))
+
+        frameworks = tech_fingerprint_report.get("frameworks", {}) or {}
+        for side in ("backend", "frontend"):
+            framework = (frameworks.get(side) or {}).get("name") or (frameworks.get(side) or {}).get("detected")
+            if framework:
+                node_id = make_node_id("framework", framework)
+                graph.add_node(GraphNode(id=node_id, type="framework", name=framework, attributes={"side": side}))
+                graph.add_edge(GraphEdge(source=domain_id, relationship="uses", target=node_id))
+
+    def _add_api_endpoints(self, graph: SecurityGraph, domain_id: str, api_report: Dict[str, Any]) -> None:
+        endpoints = api_report.get("discovery", {}).get("endpoints", [])
+        if not endpoints:
+            return
+
+        api_node_id = make_node_id("api", "REST API")
+        graph.add_node(GraphNode(id=api_node_id, type="api", name="REST API"))
+        graph.add_edge(GraphEdge(source=domain_id, relationship="exposes", target=api_node_id))
+
+        for endpoint in endpoints:
+            path = endpoint.get("path")
+            if not path:
+                continue
+            node_id = make_node_id("endpoint", path)
+            graph.add_node(GraphNode(id=node_id, type="endpoint", name=path, attributes=endpoint))
+            graph.add_edge(GraphEdge(source=api_node_id, relationship="has", target=node_id))
+
+    def _add_authentication(self, graph: SecurityGraph, domain_id: str, auth_session_report: Dict[str, Any]) -> None:
+        discovery = auth_session_report.get("discovery", {})
+        if not discovery.get("login_found"):
+            return
+        node_id = make_node_id("authentication", "Login")
+        graph.add_node(GraphNode(id=node_id, type="authentication", name="Login", attributes=discovery))
+        graph.add_edge(GraphEdge(source=domain_id, relationship="has", target=node_id))
+
+    def _parent_for_category(self, graph: SecurityGraph, domain_id: str, category: Optional[str]) -> str:
+        node_type = CATEGORY_TO_NODE_TYPE.get(category or "", "domain")
+        if node_type == "domain":
+            return domain_id
+        candidates = graph.nodes_by_type(node_type)
+        return candidates[0].id if candidates else domain_id
+
+    def _add_findings(
+        self, graph: SecurityGraph, domain_id: str, priority_findings: List[Dict[str, Any]]
+    ) -> None:
+        for finding in priority_findings:
+            title = finding.get("title")
+            if not title:
+                continue
+            node_id = make_node_id("finding", title)
+            graph.add_node(GraphNode(id=node_id, type="finding", name=title, attributes=finding))
+
+            parent_id = self._parent_for_category(graph, domain_id, finding.get("category"))
+            graph.add_edge(GraphEdge(source=parent_id, relationship="has_finding", target=node_id))
+
+            for owasp_entry in finding.get("owasp_top10", []):
+                owasp_node_id = self._add_owasp_node(graph, owasp_entry)
+                if owasp_node_id:
+                    graph.add_edge(GraphEdge(source=node_id, relationship="maps_to", target=owasp_node_id))
+
+            for technique_id in finding.get("mitre_techniques", []):
+                mitre_node_id = self._add_mitre_node(graph, technique_id)
+                if mitre_node_id:
+                    graph.add_edge(GraphEdge(source=node_id, relationship="maps_to", target=mitre_node_id))
+
+    def _add_recommendations(
+        self, graph: SecurityGraph, domain_id: str, recommendations: List[Dict[str, Any]]
+    ) -> None:
+        for recommendation in recommendations:
+            title = recommendation.get("title")
+            if not title:
+                continue
+            node_id = make_node_id("recommendation", title)
+            graph.add_node(GraphNode(id=node_id, type="recommendation", name=title, attributes=recommendation))
+
+            parent_id = self._parent_for_category(graph, domain_id, recommendation.get("category"))
+            graph.add_edge(GraphEdge(source=parent_id, relationship="recommends_for", target=node_id))
+
+            for category_id in recommendation.get("owasp", []):
+                owasp_node_id = self._add_owasp_node(graph, category_id)
+                if owasp_node_id:
+                    graph.add_edge(GraphEdge(source=node_id, relationship="maps_to", target=owasp_node_id))
+
+            for technique_id in recommendation.get("mitre", []):
+                mitre_node_id = self._add_mitre_node(graph, technique_id)
+                if mitre_node_id:
+                    graph.add_edge(GraphEdge(source=node_id, relationship="maps_to", target=mitre_node_id))
+
+    def _add_owasp_node(self, graph: SecurityGraph, owasp_value: str) -> Optional[str]:
+        category_id = owasp_value.split(":", 1)[0].strip()
+        category = self.owasp_mapper.get(category_id)
+        name = category.name if category else owasp_value
+        node_id = make_node_id("owasp_category", category_id)
+        if not graph.has_node(node_id):
+            graph.add_node(GraphNode(id=node_id, type="owasp_category", name=f"{category_id}: {name}"))
+        return node_id
+
+    def _add_mitre_node(self, graph: SecurityGraph, technique_id: str) -> Optional[str]:
+        technique = self.mitre_mapper.get(technique_id)
+        name = technique.name if technique else technique_id
+        node_id = make_node_id("mitre_technique", technique_id)
+        if not graph.has_node(node_id):
+            graph.add_node(GraphNode(id=node_id, type="mitre_technique", name=f"{technique_id}: {name}"))
+        return node_id

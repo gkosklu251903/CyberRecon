@@ -72,6 +72,19 @@ def build_pipeline(
     def _run_decision_engine(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.rule_based_decision_engine.evaluate(ctx)
 
+    def _run_graph(ctx: ScanContext) -> Dict[str, Any]:
+        decision_engine_report = ctx.reports.get("decision_engine", {})
+        graph = scanner.relationship_engine.build(ctx.target, ctx, decision_engine_report)
+        attack_surface = scanner.attack_surface_graph.extract(graph)
+        attack_paths = scanner.graph_engine.find_attack_paths(graph)
+        return {
+            "nodes": [node.to_dict() for node in graph.all_nodes()],
+            "edges": [edge.to_dict() for edge in graph.all_edges()],
+            "svg": scanner.graph_renderer.render_svg(attack_surface),
+            "top_risk_nodes": scanner.attack_surface_graph.top_risk_nodes(graph),
+            "attack_paths": [[node.name for node in path] for path in attack_paths],
+        }
+
     def _run_scoring(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.decision_engine.evaluate(
             ctx.target,
@@ -176,5 +189,17 @@ def build_pipeline(
                 },
             },
             depends_on=["scoring"],
+        ),
+        AnalyzerStep(
+            name="graph",
+            run=_run_graph,
+            empty_result={
+                "nodes": [],
+                "edges": [],
+                "svg": "",
+                "top_risk_nodes": [],
+                "attack_paths": [],
+            },
+            depends_on=["decision_engine"],
         ),
     ]

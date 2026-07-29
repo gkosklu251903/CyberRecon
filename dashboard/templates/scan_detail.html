@@ -317,6 +317,45 @@
   </div>
   {% endif %}
 
+  {% if report.graph and report.graph.nodes %}
+  <div class="card">
+    <h2>Attack Surface Graph</h2>
+    <p class="muted">Domain &rarr; IP &rarr; Port &rarr; Service &rarr; Technology &rarr; API &rarr; Finding &rarr; OWASP/MITRE/Recommendation.</p>
+    <div style="overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; padding: 8px;">
+      {{ report.graph.svg | safe }}
+    </div>
+
+    <p style="margin-top: 10px;"><strong>Top Risk Nodes</strong></p>
+    {% if report.graph.top_risk_nodes %}
+      <table>
+        <thead><tr><th>Node</th><th>Type</th><th>Risk Score</th></tr></thead>
+        <tbody>
+          {% for node in report.graph.top_risk_nodes %}
+            <tr>
+              <td>{{ node.name }}</td>
+              <td>{{ node.type }}</td>
+              <td>{{ node.score }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">No scored nodes.</p>
+    {% endif %}
+
+    <p style="margin-top: 10px;"><strong>Analysis Paths</strong></p>
+    {% if report.graph.attack_paths %}
+      <ul>
+        {% for path in report.graph.attack_paths %}
+          <li>{{ path | join(" &rarr; ") | safe }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-state">No paths from an entry point to a finding.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="grid cols-2">
     <div class="card">
       <h2>Report Viewer</h2>

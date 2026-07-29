@@ -90,4 +90,5 @@ def build_report(scan_result: Dict[str, Any]) -> Dict[str, Any]:
         },
         "decision": scan_result["decision_report"],
         "decision_engine": scan_result.get("decision_engine", {}),
+        "graph": scan_result.get("graph", {}),
     }

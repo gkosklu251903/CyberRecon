@@ -3,12 +3,15 @@ from typing import Any, Callable, Dict, Optional
 from analyzers.headers_analyzer import HeadersAnalyzer
 from analyzers.tech_detector import TechDetector
 from core.analyzer_manager import AnalyzerManager
+from core.attack_surface_graph import AttackSurfaceGraph
 from core.config_loader import AppConfig, load_config
 from core.context import build_context
 from core.decision_engine import RuleBasedDecisionEngine
 from core.event_bus import EventBus
+from core.graph_engine import GraphEngine
 from core.logger import warning as log_warning
 from core.pipeline import build_pipeline
+from core.relationship_engine import RelationshipEngine
 from decision_engine.engine import DecisionEngine
 from events.scan_events import AFTER_ANALYZER, AFTER_SCAN, BEFORE_ANALYZER, BEFORE_SCAN, SECRET_FOUND
 from models.scan_result import ScanResult
@@ -23,6 +26,7 @@ from scanners.port_scanner import PortScanner
 from scanners.secret_discovery import SecretDiscoveryEngine
 from scanners.tech_fingerprint import TechFingerprintEngine
 from scanners.web_analysis import WebAnalysisEngine
+from visualization.graph_renderer import GraphRenderer
 
 
 class Scanner:
@@ -54,6 +58,10 @@ class Scanner:
         self.auth_session_engine = AuthSessionEngine(self.client, threads=self.config.scanner.threads)
         self.decision_engine = DecisionEngine()
         self.rule_based_decision_engine = RuleBasedDecisionEngine()
+        self.relationship_engine = RelationshipEngine()
+        self.graph_engine = GraphEngine()
+        self.attack_surface_graph = AttackSurfaceGraph()
+        self.graph_renderer = GraphRenderer()
         self.analyzer_manager = AnalyzerManager()
 
         self.plugin_manager: Optional[PluginManager] = plugin_manager

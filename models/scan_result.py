@@ -45,6 +45,7 @@ class ScanResult:
     decision_report: Dict[str, Any]
     plugin_results: List[Dict[str, Any]]
     decision_engine_report: Dict[str, Any] = field(default_factory=dict)
+    graph_report: Dict[str, Any] = field(default_factory=dict)
     performance_metrics: Dict[str, float] = field(default_factory=dict)
     scan_timeline: List[Dict[str, Any]] = field(default_factory=list)
     errors: Dict[str, str] = field(default_factory=dict)
@@ -81,6 +82,7 @@ class ScanResult:
             decision_report=reports.get("scoring", {}),
             plugin_results=plugin_results,
             decision_engine_report=reports.get("decision_engine", {}),
+            graph_report=reports.get("graph", {}),
             performance_metrics=dict(context.metrics),
             scan_timeline=list(context.timeline),
             errors=dict(context.errors),
@@ -110,6 +112,7 @@ class ScanResult:
             "decision_report": self.decision_report,
             "plugin_results": self.plugin_results,
             "decision_engine": self.decision_engine_report,
+            "graph": self.graph_report,
             "performance_metrics": self.performance_metrics,
             "scan_timeline": self.scan_timeline,
             "errors": self.errors,
