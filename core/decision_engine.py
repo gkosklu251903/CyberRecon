@@ -3,13 +3,27 @@ from __future__ import annotations
 from typing import Any, Dict, List, Set
 
 from core.confidence_engine import ConfidenceEngine
+from core.correlation_engine import CorrelationEngine
+from core.mitre_engine import MitreEngine
 from core.recommendation_engine import RecommendationEngine
 from core.rule_engine import Rule, RuleEngine
+from core.scoring_engine import ScoringEngine
 from models.scan_context import ScanContext
 
 SEVERITY_RANK = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 4}
 TOP_FINDINGS_LIMIT = 10
-RULE_MATCH_SCORE_BONUS = 5
+
+# Maps rule-id prefixes to the same category strings decision_engine/engine.py already
+# uses for base findings (see its _collect_findings/_findings_from_raw default_category
+# args), so rule-engine matches land in the same finding_groups bucket instead of a
+# near-duplicate one (e.g. "Header" vs "Headers").
+RULE_ID_PREFIX_CATEGORY = {
+    "WEB": "Header",
+    "CMS": "CMS",
+    "API": "API",
+    "AUTH": "AuthSession",
+    "NET": "Network",
+}
 
 HEADER_NAME_TO_CONDITION = {
     "Content-Security-Policy": "missing_csp",
@@ -35,6 +49,9 @@ class RuleBasedDecisionEngine:
         self.rule_engine = RuleEngine()
         self.confidence_engine = ConfidenceEngine()
         self.recommendation_engine = RecommendationEngine()
+        self.correlation_engine = CorrelationEngine()
+        self.scoring_engine = ScoringEngine()
+        self.mitre_engine = MitreEngine()
 
     def evaluate(self, context: ScanContext) -> Dict[str, Any]:
         reports = context.reports
@@ -42,21 +59,46 @@ class RuleBasedDecisionEngine:
 
         conditions = self._extract_conditions(context)
         rule_matches = self.rule_engine.evaluate(conditions)
+        correlation_matches = self.correlation_engine.correlate(conditions)
+        correlation_bonus = self.correlation_engine.total_bonus(correlation_matches)
+        mitre_mappings = self.mitre_engine.map_conditions(conditions)
+        mitre_tactic_summary = self.mitre_engine.tactic_summary(mitre_mappings)
 
-        priority_findings = self._priority_findings(decision_report.get("findings", []), rule_matches)
+        merged_findings = self._merge_findings(decision_report.get("findings", []), rule_matches)
+        priority_findings = merged_findings[:TOP_FINDINGS_LIMIT]
+        finding_groups = self._group_by_category(merged_findings)
+
         confidence = self._build_confidence(context)
         recommendations = self.recommendation_engine.build(
             decision_report.get("recommendations", []), rule_matches
         )
-        overall_score = min(
-            100, decision_report.get("total_risk_score", 0) + RULE_MATCH_SCORE_BONUS * len(rule_matches)
-        )
+
+        overall_score = min(100, decision_report.get("total_risk_score", 0) + correlation_bonus)
+        overall_risk = decision_report.get("risk_level", "Unknown")
+        attack_surface_score = self.scoring_engine.attack_surface_score(reports)
+        exposure_score = self.scoring_engine.exposure_score(reports, conditions)
+        security_score = self.scoring_engine.security_score(overall_score, attack_surface_score, exposure_score)
 
         return {
             "overall_score": overall_score,
+            "overall_risk": overall_risk,
+            "security_score": security_score,
+            "attack_surface_score": attack_surface_score,
+            "exposure_score": exposure_score,
+            "correlation_matches": correlation_matches,
             "priority_findings": priority_findings,
+            "finding_groups": finding_groups,
             "recommendations": recommendations,
             "confidence": confidence,
+            "mitre_mappings": [mapping.to_dict() for mapping in mitre_mappings],
+            "mitre_tactic_summary": mitre_tactic_summary,
+            "summary": {
+                "overall_risk": overall_risk,
+                "attack_surface_score": attack_surface_score,
+                "security_score": security_score,
+                "exposure_score": exposure_score,
+                "recommendations_count": len(recommendations),
+            },
         }
 
     def _extract_conditions(self, context: ScanContext) -> Set[str]:
@@ -86,9 +128,18 @@ class RuleBasedDecisionEngine:
             if not auth_session_report.get("mfa", {}).get("mfa_detected"):
                 conditions.add("mfa_not_detected")
 
+        ssl_info = reports.get("network", {}).get("ssl_info", {}) or {}
+        if ssl_info.get("expired"):
+            conditions.add("ssl_expired")
+        elif ssl_info.get("days_left") is not None and ssl_info["days_left"] < 30:
+            conditions.add("ssl_expiring_soon")
+
+        if any(port.get("status") == "OPEN" for port in reports.get("ports", {}).get("ports", [])):
+            conditions.add("exposed_service")
+
         return conditions
 
-    def _priority_findings(
+    def _merge_findings(
         self, base_findings: List[Dict[str, Any]], rule_matches: List[Rule]
     ) -> List[Dict[str, Any]]:
         merged = list(base_findings)
@@ -98,7 +149,7 @@ class RuleBasedDecisionEngine:
                     "title": rule.id,
                     "description": rule.recommendation,
                     "severity": rule.severity,
-                    "category": "RuleEngine",
+                    "category": RULE_ID_PREFIX_CATEGORY.get(rule.id.split("-")[0], "RuleEngine"),
                     "recommendation": rule.recommendation,
                     "owasp_top10": rule.owasp,
                     "mitre_techniques": rule.mitre,
@@ -106,7 +157,14 @@ class RuleBasedDecisionEngine:
                 }
             )
         merged.sort(key=lambda finding: SEVERITY_RANK.get(finding.get("severity"), len(SEVERITY_RANK)))
-        return merged[:TOP_FINDINGS_LIMIT]
+        return merged
+
+    def _group_by_category(self, findings: List[Dict[str, Any]]) -> Dict[str, int]:
+        groups: Dict[str, int] = {}
+        for finding in findings:
+            category = finding.get("category") or "Other"
+            groups[category] = groups.get(category, 0) + 1
+        return groups
 
     def _build_confidence(self, context: ScanContext) -> Dict[str, Any]:
         confidence: Dict[str, Any] = {}

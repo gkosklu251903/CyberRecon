@@ -1,0 +1,63 @@
+# finding_type -> MITRE ATT&CK technique + confidence. finding_type uses the same
+# condition vocabulary core/decision_engine.py already extracts for rules/*.yaml (see
+# RuleBasedDecisionEngine._extract_conditions). No forced mappings: a finding_type with no
+# entry here simply produces no MITRE mapping (see core/mitre_engine.py).
+- id: MIT-001
+  finding_type: exposed_service
+  mitre:
+    technique: T1046
+    confidence: 0.80
+
+- id: MIT-002
+  finding_type: cms_wordpress
+  mitre:
+    technique: T1592
+    confidence: 0.60
+
+- id: MIT-003
+  finding_type: public_swagger_exposed
+  mitre:
+    technique: T1590
+    confidence: 0.75
+
+- id: MIT-004
+  finding_type: missing_authentication
+  mitre:
+    technique: T1190
+    confidence: 0.70
+
+- id: MIT-005
+  finding_type: git_exposure
+  mitre:
+    technique: T1552
+    confidence: 0.85
+
+- id: MIT-006
+  finding_type: possible_secret
+  mitre:
+    technique: T1552
+    confidence: 0.80
+
+- id: MIT-007
+  finding_type: cors_wildcard_credentials
+  mitre:
+    technique: T1557
+    confidence: 0.65
+
+- id: MIT-008
+  finding_type: jwt_alg_none
+  mitre:
+    technique: T1606
+    confidence: 0.90
+
+- id: MIT-009
+  finding_type: login_page_present
+  mitre:
+    technique: T1110
+    confidence: 0.55
+
+- id: MIT-010
+  finding_type: directory_listing
+  mitre:
+    technique: T1083
+    confidence: 0.70

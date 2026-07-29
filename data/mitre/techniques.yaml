@@ -1,0 +1,124 @@
+# Local MITRE ATT&CK (Enterprise) technique database - just the techniques this codebase
+# already references (decision_engine/mappings.py, risk/risk_engine.py, rules/*.yaml), plus
+# T1046 for rules/mitre_rules.yaml's exposed_service rule. Kept local so a scan never has to
+# reach out to attack.mitre.org.
+- id: T1046
+  name: Network Service Discovery
+  tactic: Discovery
+  description: >
+    Adversaries may attempt to get a listing of services running on remote hosts,
+    including those that may be vulnerable to remote software exploitation. Historically
+    referred to as "Network Service Scanning".
+  references:
+    - https://attack.mitre.org/techniques/T1046/
+
+- id: T1083
+  name: File and Directory Discovery
+  tactic: Discovery
+  description: >
+    Adversaries may enumerate files and directories or search in specific locations of a
+    host or network share for certain information within a file system.
+  references:
+    - https://attack.mitre.org/techniques/T1083/
+
+- id: T1110
+  name: Brute Force
+  tactic: Credential Access
+  description: >
+    Adversaries may use brute force techniques to gain access to accounts when passwords
+    are unknown or when password hashes are obtained.
+  references:
+    - https://attack.mitre.org/techniques/T1110/
+
+- id: T1185
+  name: Browser Session Hijacking
+  tactic: Collection
+  description: >
+    Adversaries may take advantage of security vulnerabilities and inherent functionality
+    in browser software to change content, modify user-behaviors, and intercept
+    information as part of various browser session hijacking techniques.
+  references:
+    - https://attack.mitre.org/techniques/T1185/
+
+- id: T1190
+  name: Exploit Public-Facing Application
+  tactic: Initial Access
+  description: >
+    Adversaries may attempt to exploit a weakness in an Internet-facing host or system to
+    initially access a network.
+  references:
+    - https://attack.mitre.org/techniques/T1190/
+
+- id: T1552
+  name: Unsecured Credentials
+  tactic: Credential Access
+  description: >
+    Adversaries may search compromised systems, shared storage, and public repositories to
+    find and obtain insecurely stored credentials.
+  references:
+    - https://attack.mitre.org/techniques/T1552/
+
+- id: T1557
+  name: Adversary-in-the-Middle
+  tactic: Credential Access
+  description: >
+    Adversaries may attempt to position themselves between two or more networked devices
+    to support follow-on behaviors such as Network Sniffing or Transmitted Data
+    Manipulation.
+  references:
+    - https://attack.mitre.org/techniques/T1557/
+
+- id: T1565
+  name: Data Manipulation
+  tactic: Impact
+  description: >
+    Adversaries may insert, delete, or manipulate data at rest or in transit in order to
+    manipulate external outcomes or hide activity.
+  references:
+    - https://attack.mitre.org/techniques/T1565/
+
+- id: T1590
+  name: Gather Victim Network Information
+  tactic: Reconnaissance
+  description: >
+    Adversaries may gather information about the victim's networks that can be used
+    during targeting, such as network topology and IP addressing.
+  references:
+    - https://attack.mitre.org/techniques/T1590/
+
+- id: T1591
+  name: Gather Victim Org Information
+  tactic: Reconnaissance
+  description: >
+    Adversaries may gather information about the victim's organization that can be used
+    during targeting, such as business relationships or org structure.
+  references:
+    - https://attack.mitre.org/techniques/T1591/
+
+- id: T1592
+  name: Gather Victim Host Information
+  tactic: Reconnaissance
+  description: >
+    Adversaries may gather information about the victim's hosts that can be used during
+    targeting, such as software/hardware and configuration details.
+  references:
+    - https://attack.mitre.org/techniques/T1592/
+
+- id: T1595
+  name: Active Scanning
+  tactic: Reconnaissance
+  description: >
+    Adversaries may execute active reconnaissance scans to gather information that can be
+    used during targeting, such as scanning IP blocks or running vulnerability scans.
+  references:
+    - https://attack.mitre.org/techniques/T1595/
+
+- id: T1606
+  name: Forge Web Credentials
+  tactic: Credential Access
+  description: >
+    Adversaries may forge credential materials, such as web cookies or tokens, that can be
+    used to gain access to web applications or Internet services without needing to
+    steal legitimate credentials.
+  references:
+    - https://attack.mitre.org/techniques/T1606/

@@ -645,6 +645,41 @@ HTML_TEMPLATE = """<!doctype html>
       <tr><th>Number Required</th><td>{{ report.authentication.password_policy.number_required }}</td></tr>
     </table>
   </div>
+
+  {% set mitre = report.decision_engine.mitre_mappings if report.decision_engine else [] %}
+  {% set mitre_summary = report.decision_engine.mitre_tactic_summary if report.decision_engine else {} %}
+  <div class="section">
+    <h2>MITRE ATT&amp;CK</h2>
+    <h3>Overview</h3>
+    {% if mitre_summary %}
+      <table>
+        <tr><th>Tactic</th><th>Findings</th></tr>
+        {% for tactic, count in mitre_summary.items() %}
+          <tr><td>{{ tactic }}</td><td>{{ count }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No MITRE ATT&amp;CK mappings.</p>
+    {% endif %}
+
+    <h3>Technique Mappings</h3>
+    {% if mitre %}
+      <table>
+        <tr><th>Finding</th><th>Tactic</th><th>Technique</th><th>ID</th><th>Confidence</th></tr>
+        {% for mapping in mitre %}
+          <tr>
+            <td>{{ mapping.finding_type }}</td>
+            <td>{{ mapping.tactic }}</td>
+            <td>{{ mapping.technique }}</td>
+            <td>{{ mapping.technique_id }}</td>
+            <td>{{ (mapping.confidence * 100) | round | int }}% ({{ mapping.confidence_label }})</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No technique mappings.</p>
+    {% endif %}
+  </div>
 </body>
 </html>
 """

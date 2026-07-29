@@ -1,0 +1,16 @@
+# TLS/certificate compound rules. `ssl_expired`/`ssl_expiring_soon` are derived facts from
+# network_report["ssl_info"] (see core/decision_engine.py); `missing_hsts` reuses the same
+# header-derived condition as rules/web_rules.yaml.
+- id: NET-001
+  conditions: [ssl_expired]
+  severity: Critical
+  recommendation: Renew the expired SSL/TLS certificate immediately.
+  owasp: ["A02:2021-Cryptographic Failures"]
+  mitre: ["T1557"]
+
+- id: NET-002
+  conditions: [ssl_expiring_soon, missing_hsts]
+  severity: Medium
+  recommendation: Renew the SSL certificate before it expires and enable HSTS.
+  owasp: ["A02:2021-Cryptographic Failures"]
+  mitre: ["T1557"]

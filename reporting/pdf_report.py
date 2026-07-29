@@ -262,5 +262,52 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
     story.append(auth_table)
     story.append(Spacer(1, 12))
 
+    decision_engine = report.get("decision_engine", {})
+    mitre_summary = decision_engine.get("mitre_tactic_summary", {})
+    mitre_mappings = decision_engine.get("mitre_mappings", [])
+
+    story.append(Paragraph("MITRE ATT&CK Mapping", styles["Heading2"]))
+    if mitre_summary:
+        summary_rows = [["Tactic", "Findings"]] + [[tactic, str(count)] for tactic, count in mitre_summary.items()]
+        tactic_table = Table(summary_rows, colWidths=[300, 200])
+        tactic_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                ]
+            )
+        )
+        story.append(tactic_table)
+    else:
+        story.append(Paragraph("No MITRE ATT&CK mappings.", styles["Normal"]))
+    story.append(Spacer(1, 12))
+
+    if mitre_mappings:
+        mapping_rows = [["Finding", "Tactic", "Technique", "ID", "Confidence"]] + [
+            [
+                mapping.get("finding_type", "-"),
+                mapping.get("tactic", "-"),
+                mapping.get("technique", "-"),
+                mapping.get("technique_id", "-"),
+                f"{round(mapping.get('confidence', 0) * 100)}% ({mapping.get('confidence_label', '-')})",
+            ]
+            for mapping in mitre_mappings
+        ]
+        mapping_table = Table(mapping_rows, colWidths=[110, 90, 140, 60, 100])
+        mapping_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        story.append(mapping_table)
+        story.append(Spacer(1, 12))
+
     doc.build(story)
     return output_path

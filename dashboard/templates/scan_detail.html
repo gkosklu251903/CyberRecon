@@ -157,7 +157,22 @@
   {% if report.decision_engine %}
   <div class="card">
     <h2>Decision Engine</h2>
+    <p><strong>Overall Risk:</strong> <span class="badge {{ report.decision_engine.overall_risk }}">{{ report.decision_engine.overall_risk }}</span></p>
+    <p><strong>Security Score:</strong> {{ report.decision_engine.security_score }} / 100</p>
+    <p><strong>Attack Surface:</strong> {{ report.decision_engine.attack_surface_score }} / 100</p>
+    <p><strong>Exposure Score:</strong> {{ report.decision_engine.exposure_score }} / 100</p>
     <p><strong>Scan Score:</strong> {{ report.decision_engine.overall_score }} / 100</p>
+
+    <p style="margin-top: 10px;"><strong>Findings by Category</strong></p>
+    {% if report.decision_engine.finding_groups %}
+      <div class="tag-list">
+        {% for category, count in report.decision_engine.finding_groups.items() %}
+          <span class="tag">{{ category }}: {{ count }}</span>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No findings recorded.</p>
+    {% endif %}
 
     <p style="margin-top: 10px;"><strong>Confidence</strong></p>
     {% if report.decision_engine.confidence %}
@@ -212,6 +227,33 @@
       </table>
     {% else %}
       <p class="empty-state">No recommendations.</p>
+    {% endif %}
+
+    <p style="margin-top: 10px;"><strong>MITRE ATT&amp;CK Overview</strong></p>
+    {% if report.decision_engine.mitre_tactic_summary %}
+      <div class="tag-list">
+        {% for tactic, count in report.decision_engine.mitre_tactic_summary.items() %}
+          <span class="tag">{{ tactic }}: {{ count }}</span>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No MITRE ATT&amp;CK mappings.</p>
+    {% endif %}
+    {% if report.decision_engine.mitre_mappings %}
+      <table>
+        <thead><tr><th>Finding</th><th>Tactic</th><th>Technique</th><th>ID</th><th>Confidence</th></tr></thead>
+        <tbody>
+          {% for mapping in report.decision_engine.mitre_mappings %}
+            <tr>
+              <td>{{ mapping.finding_type }}</td>
+              <td>{{ mapping.tactic }}</td>
+              <td>{{ mapping.technique }}</td>
+              <td>{{ mapping.technique_id }}</td>
+              <td>{{ (mapping.confidence * 100) | round | int }}% <span class="muted">({{ mapping.confidence_label }})</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     {% endif %}
   </div>
   {% endif %}
