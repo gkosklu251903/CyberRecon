@@ -1,0 +1,115 @@
+# Advanced Risk Scoring & Correlation Engine (Ders 31).
+#
+# This is a project-internal 0-100 risk model, not CVSS and not any compliance
+# framework's scale - the weights and bands below are CyberRecon's own priority model,
+# tuned for ranking findings from *this* tool's analyzers.
+
+# score -> priority band. Checked in order; a score is placed in the first band whose
+# `max` it does not exceed.
+score_bands:
+  - {max: 19, priority: INFO}
+  - {max: 39, priority: LOW}
+  - {max: 59, priority: MEDIUM}
+  - {max: 79, priority: HIGH}
+  - {max: 100, priority: CRITICAL}
+
+# Per-factor ceilings (Ders 31 item 10). Must sum to 100.
+weights:
+  severity: 30
+  confidence: 20
+  exposure: 15
+  asset_criticality: 15
+  correlation: 20
+
+# finding.severity -> points out of weights.severity.
+severity_points:
+  Critical: 30
+  High: 24
+  Medium: 16
+  Low: 8
+  Info: 2
+
+# Exposure context (Ders 31 item 7) -> points out of weights.exposure. Derived from
+# whether the target's resolved IP(s) look private/reserved (core/threat_intel's ASN
+# lookup already tells us this) - UNKNOWN is the honest fallback when no IP resolved at
+# all, not a guess in either direction.
+exposure_points:
+  INTERNET: 15
+  INTERNAL: 5
+  UNKNOWN: 10
+
+# finding.category -> asset criticality tier (Ders 31 item 6), then tier -> points out of
+# weights.asset_criticality.
+asset_criticality:
+  AuthSession: CRITICAL
+  API: HIGH
+  SecretDiscovery: HIGH
+  Service: HIGH
+  Network: MEDIUM
+  CMS: MEDIUM
+  TechFingerprint: MEDIUM
+  WebAnalysis: MEDIUM
+  RuleEngine: MEDIUM
+  Header: LOW
+  Content: LOW
+
+asset_criticality_points:
+  CRITICAL: 15
+  HIGH: 11
+  MEDIUM: 7
+  LOW: 3
+
+# Correlation chain priority -> points out of weights.correlation (Ders 31 item 3).
+correlation_priority_points:
+  critical: 20
+  high: 20
+  medium: 12
+  low: 6
+
+# Single-condition "this alone is a known exploitability indicator" bonus (Ders 31 item
+# 2's "Exploitability Indicators" factor - folded into the correlation weight rather than
+# its own bucket, since it's really "a correlation chain of one"). Only applied when the
+# condition is both present in this scan AND belongs to the same category as the finding
+# being scored (see core/risk/correlation_engine.py's CONDITION_CATEGORY_MAP).
+exploitability_conditions:
+  - git_exposure
+  - possible_secret
+  - jwt_alg_none
+  - missing_authentication
+  - graphql_introspection_enabled
+  - cms_eol_version
+exploitability_bonus: 4
+
+# Correlation rules (Ders 31 item 8) - conditions use the same vocabulary
+# core/decision_engine.py._extract_conditions already produces for rules/*.yaml, so every
+# condition referenced here is something a real scan can actually set.
+correlation_rules:
+  - id: CORR-001
+    label: "a publicly documented API with an authentication weakness"
+    conditions: [public_swagger_exposed, missing_authentication]
+    priority: critical
+
+  - id: CORR-002
+    label: "an exposed network service alongside leaked source/credentials"
+    conditions: [exposed_service, git_exposure]
+    priority: high
+
+  - id: CORR-003
+    label: "a CMS login page exposed without MFA"
+    conditions: [cms_wordpress, login_page_present, mfa_not_detected]
+    priority: medium
+
+  - id: CORR-004
+    label: "directory listing making a leaked secret easier to find"
+    conditions: [directory_listing, possible_secret]
+    priority: high
+
+  - id: CORR-005
+    label: "a JWT signature bypass on an unauthenticated path"
+    conditions: [jwt_alg_none, missing_authentication]
+    priority: critical
+
+  - id: CORR-006
+    label: "an origin server directly reachable with a known service exposure"
+    conditions: [origin_ip_exposed_without_cdn, exposed_service]
+    priority: medium

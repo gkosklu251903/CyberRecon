@@ -7,6 +7,7 @@ from core.correlation_engine import CorrelationEngine
 from core.mitre_engine import MitreEngine
 from core.owasp_engine import OwaspEngine
 from core.recommendation_engine import RecommendationEngine
+from core.risk.risk_engine import AdvancedRiskEngine
 from core.rule_engine import Rule, RuleEngine
 from core.scoring_engine import ScoringEngine
 from models.scan_context import ScanContext
@@ -54,6 +55,7 @@ class RuleBasedDecisionEngine:
         self.scoring_engine = ScoringEngine()
         self.mitre_engine = MitreEngine()
         self.owasp_engine = OwaspEngine()
+        self.advanced_risk_engine = AdvancedRiskEngine()
 
     def evaluate(self, context: ScanContext) -> Dict[str, Any]:
         reports = context.reports
@@ -72,8 +74,19 @@ class RuleBasedDecisionEngine:
         passive_recon_summary = reports.get("passive_recon", {}).get("summary", {})
 
         merged_findings = self._merge_findings(decision_report.get("findings", []), rule_matches)
-        priority_findings = merged_findings[:TOP_FINDINGS_LIMIT]
-        finding_groups = self._group_by_category(merged_findings)
+
+        # Ders 31: score every finding (severity/confidence/exposure/asset criticality/
+        # correlation), then let *that* score - not raw severity alone - decide which
+        # findings are "priority" here, in finding_groups, in the Knowledge Graph's
+        # finding nodes, and everywhere downstream that reads priority_findings.
+        advanced_risk = self.advanced_risk_engine.evaluate(
+            merged_findings, conditions, reports.get("network", {}), reports.get("threat_intel", {})
+        )
+        scored_findings = advanced_risk["findings"]
+        priority_findings = sorted(
+            scored_findings, key=lambda finding: finding["risk"]["score"], reverse=True
+        )[:TOP_FINDINGS_LIMIT]
+        finding_groups = self._group_by_category(scored_findings)
 
         confidence = self._build_confidence(context)
         recommendations = self.recommendation_engine.build(conditions, mitre_mappings, owasp_mappings)
@@ -104,6 +117,7 @@ class RuleBasedDecisionEngine:
             "owasp_coverage": owasp_coverage,
             "intelligence": intelligence,
             "passive_recon_summary": passive_recon_summary,
+            "advanced_risk": advanced_risk,
             "summary": {
                 "overall_risk": overall_risk,
                 "attack_surface_score": attack_surface_score,
