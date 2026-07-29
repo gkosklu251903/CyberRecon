@@ -147,6 +147,14 @@ class RuleBasedDecisionEngine:
         if any(port.get("status") == "OPEN" for port in reports.get("ports", {}).get("ports", [])):
             conditions.add("exposed_service")
 
+        # Threat intelligence (Ders 27 item 16): a hosting/CDN fact alone is never a
+        # finding, but "no CDN in front of the origin IP" turns any exposed service into
+        # a directly-reachable attack surface instead of one filtered by an edge network.
+        network_report = reports.get("network", {})
+        cdn_info = reports.get("threat_intel", {}).get("cdn", {}) or {}
+        if network_report.get("ip_addresses") and not cdn_info.get("detected"):
+            conditions.add("origin_ip_exposed_without_cdn")
+
         return conditions
 
     def _merge_findings(

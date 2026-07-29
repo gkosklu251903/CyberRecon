@@ -143,6 +143,13 @@ def scan(
         help="Enable/disable the authentication & session security module (login/auth "
         "endpoint discovery, session cookies, JWT, CSRF, MFA hints; default: from config/profile).",
     ),
+    threat_intel_scan: Optional[bool] = typer.Option(
+        None,
+        "--threat-intel/--no-threat-intel",
+        help="Enable/disable the passive threat intelligence module (ASN/organization, "
+        "reverse DNS, certificate SAN, CDN detection, passive subdomains; default: from "
+        "config/profile).",
+    ),
     no_plugins: bool = typer.Option(
         False,
         "--no-plugins",
@@ -184,6 +191,7 @@ def scan(
     _set("modules", "api_discovery", api_discovery_scan)
     _set("modules", "tech_fingerprint", tech_fingerprint_scan)
     _set("modules", "auth_session", auth_session_scan)
+    _set("modules", "threat_intel", threat_intel_scan)
     _set("multi_target", "threads", task_threads)
     _set("multi_target", "retries", task_retries)
     _set("multi_target", "timeout", task_timeout)
@@ -277,6 +285,7 @@ def scan(
             "api_discovery": result["api_report"],
             "tech_fingerprint": result["tech_fingerprint_report"],
             "auth_session": result["auth_session_report"],
+            "threat_intel": result["threat_intel_report"],
             "decision": result["decision_report"],
         }
         if output_file:
@@ -321,6 +330,7 @@ def scan(
     _print_api_discovery_tables(result.get("api_report", {}))
     _print_tech_fingerprint_tables(result.get("tech_fingerprint_report", {}))
     _print_auth_session_tables(result.get("auth_session_report", {}))
+    _print_threat_intel_tables(result.get("threat_intel_report", {}))
 
     network = result["network_report"]
     dns_table = Table(title="DNS Information")
@@ -765,6 +775,61 @@ def _print_auth_session_tables(auth_report: dict[str, Any]) -> None:
                 token.get("issuer") or "-",
             )
         console.print(jwt_table)
+
+
+def _print_threat_intel_tables(threat_intel_report: dict[str, Any]) -> None:
+    if not threat_intel_report:
+        return
+
+    ip_entries = threat_intel_report.get("ip", [])
+    if ip_entries:
+        ip_table = Table(title="IP Intelligence")
+        ip_table.add_column("IP")
+        ip_table.add_column("ASN")
+        ip_table.add_column("Organization")
+        ip_table.add_column("Hosting Type")
+        ip_table.add_column("Confidence")
+        for entry in ip_entries:
+            ip_table.add_row(
+                entry.get("address", "-"),
+                entry.get("asn") or "-",
+                entry.get("organization") or "-",
+                entry.get("hosting_type", "Unknown"),
+                f"{entry.get('confidence', 0.0):.2f}",
+            )
+        console.print(ip_table)
+
+    certificate = threat_intel_report.get("certificate", {})
+    if certificate.get("fingerprint_sha256"):
+        cert_table = Table(title="Certificate Intelligence")
+        cert_table.add_column("Field")
+        cert_table.add_column("Value")
+        cert_table.add_row("Common Name", certificate.get("common_name") or "-")
+        cert_table.add_row("Issuer", certificate.get("issuer") or "-")
+        cert_table.add_row("SAN", ", ".join(certificate.get("san", [])) or "-")
+        cert_table.add_row("Valid Until", certificate.get("valid_until") or "-")
+        console.print(cert_table)
+
+    cdn = threat_intel_report.get("cdn", {})
+    if cdn.get("detected"):
+        cdn_table = Table(title="CDN Detection")
+        cdn_table.add_column("Field")
+        cdn_table.add_column("Value")
+        cdn_table.add_row("Providers", ", ".join(cdn.get("providers", [])) or "-")
+        cdn_table.add_row("Confidence", f"{cdn.get('confidence', 0.0):.2f}")
+        console.print(cdn_table)
+
+    passive_subdomains = threat_intel_report.get("domain", {}).get("passive_subdomains", [])
+    if passive_subdomains:
+        subdomain_table = Table(title="Passive Subdomains")
+        subdomain_table.add_column("Hostname")
+        subdomain_table.add_column("Source")
+        subdomain_table.add_column("Confidence")
+        for entry in passive_subdomains:
+            subdomain_table.add_row(
+                entry.get("hostname", "-"), entry.get("source", "-"), f"{entry.get('confidence', 0.0):.2f}"
+            )
+        console.print(subdomain_table)
 
 
 def _scan_multi_target(

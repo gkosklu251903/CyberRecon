@@ -21,6 +21,10 @@ NODE_TYPES = (
     "mitre_technique",
     "owasp_category",
     "recommendation",
+    "asn",
+    "organization",
+    "certificate",
+    "cdn",
 )
 
 

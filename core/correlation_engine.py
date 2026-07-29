@@ -21,6 +21,11 @@ CORRELATION_RULES: List[Dict[str, Any]] = [
         "conditions": {"public_swagger_exposed", "missing_authentication"},
         "bonus": 25,
     },
+    {
+        "label": "Directly exposed origin service with no CDN in front of it",
+        "conditions": {"exposed_service", "origin_ip_exposed_without_cdn"},
+        "bonus": 10,
+    },
 ]
 
 

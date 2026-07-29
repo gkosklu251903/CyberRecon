@@ -49,6 +49,7 @@ class RelationshipEngine:
         self._add_technologies(graph, domain_id, reports.get("technology", {}), reports.get("tech_fingerprint", {}))
         self._add_api_endpoints(graph, domain_id, reports.get("api_discovery", {}))
         self._add_authentication(graph, domain_id, reports.get("auth_session", {}))
+        self._add_threat_intelligence(graph, domain_id, ip_ids, reports.get("threat_intel", {}))
         self._add_findings(graph, domain_id, decision_engine_report.get("priority_findings", []))
         self._add_recommendations(graph, domain_id, decision_engine_report.get("recommendations", []))
 
@@ -143,6 +144,93 @@ class RelationshipEngine:
         node_id = make_node_id("authentication", "Login")
         graph.add_node(GraphNode(id=node_id, type="authentication", name="Login", attributes=discovery))
         graph.add_edge(GraphEdge(source=domain_id, relationship="has", target=node_id))
+
+    def _add_threat_intelligence(
+        self, graph: SecurityGraph, domain_id: str, ip_ids: List[str], threat_intel_report: Dict[str, Any]
+    ) -> None:
+        """Extends the graph with Ders 27's passive intelligence: IP -> ASN -> Organization,
+        IP -> reverse DNS PTR hostname, Domain -> Certificate -> SAN hostnames, and
+        Domain -> CDN. Every node here traces back to a field the threat_intel report
+        already computed - no new signal extraction happens in the graph layer."""
+        ip_node_by_address = {ip_id.split(":", 1)[1]: ip_id for ip_id in ip_ids}
+
+        for ip_entry in threat_intel_report.get("ip", []):
+            ip_id = ip_node_by_address.get(ip_entry.get("address"))
+            if ip_id is None:
+                continue
+
+            asn = ip_entry.get("asn")
+            if asn:
+                asn_node_id = make_node_id("asn", asn)
+                if not graph.has_node(asn_node_id):
+                    graph.add_node(
+                        GraphNode(
+                            id=asn_node_id,
+                            type="asn",
+                            name=asn,
+                            attributes={"country": ip_entry.get("country"), "network": ip_entry.get("network")},
+                        )
+                    )
+                graph.add_edge(GraphEdge(source=ip_id, relationship="announced_by", target=asn_node_id))
+
+                organization = ip_entry.get("organization")
+                if organization:
+                    org_node_id = make_node_id("organization", organization)
+                    if not graph.has_node(org_node_id):
+                        graph.add_node(GraphNode(id=org_node_id, type="organization", name=organization))
+                    graph.add_edge(GraphEdge(source=asn_node_id, relationship="operated_by", target=org_node_id))
+
+            reverse_dns = ip_entry.get("reverse_dns")
+            if reverse_dns:
+                ptr_node_id = make_node_id("subdomain", reverse_dns)
+                if not graph.has_node(ptr_node_id):
+                    graph.add_node(
+                        GraphNode(id=ptr_node_id, type="subdomain", name=reverse_dns, attributes={"source": "reverse_dns"})
+                    )
+                graph.add_edge(GraphEdge(source=ip_id, relationship="resolves_to_ptr", target=ptr_node_id))
+
+        certificate = threat_intel_report.get("certificate") or {}
+        fingerprint = certificate.get("fingerprint_sha256")
+        if fingerprint:
+            cert_node_id = make_node_id("certificate", fingerprint)
+            if not graph.has_node(cert_node_id):
+                graph.add_node(
+                    GraphNode(
+                        id=cert_node_id,
+                        type="certificate",
+                        name=certificate.get("common_name") or fingerprint,
+                        attributes=certificate,
+                    )
+                )
+            graph.add_edge(GraphEdge(source=domain_id, relationship="secured_by", target=cert_node_id))
+
+            for hostname in certificate.get("san", []):
+                hostname_node_id = make_node_id("subdomain", hostname)
+                if not graph.has_node(hostname_node_id):
+                    graph.add_node(
+                        GraphNode(id=hostname_node_id, type="subdomain", name=hostname, attributes={"source": "certificate_san"})
+                    )
+                graph.add_edge(GraphEdge(source=cert_node_id, relationship="san", target=hostname_node_id))
+
+        cdn = threat_intel_report.get("cdn") or {}
+        if cdn.get("detected"):
+            for provider in cdn.get("providers", []):
+                cdn_node_id = make_node_id("cdn", provider)
+                if not graph.has_node(cdn_node_id):
+                    graph.add_node(
+                        GraphNode(id=cdn_node_id, type="cdn", name=provider, attributes={"confidence": cdn.get("confidence")})
+                    )
+                graph.add_edge(GraphEdge(source=domain_id, relationship="fronted_by", target=cdn_node_id))
+
+        domain_intel = threat_intel_report.get("domain") or {}
+        for subdomain in domain_intel.get("passive_subdomains", []):
+            hostname = subdomain.get("hostname")
+            if not hostname:
+                continue
+            node_id = make_node_id("subdomain", hostname)
+            if not graph.has_node(node_id):
+                graph.add_node(GraphNode(id=node_id, type="subdomain", name=hostname, attributes=subdomain))
+            graph.add_edge(GraphEdge(source=domain_id, relationship="has_subdomain", target=node_id))
 
     def _parent_for_category(self, graph: SecurityGraph, domain_id: str, category: Optional[str]) -> str:
         node_type = CATEGORY_TO_NODE_TYPE.get(category or "", "domain")

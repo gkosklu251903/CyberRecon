@@ -12,6 +12,7 @@ from core.graph_engine import GraphEngine
 from core.logger import warning as log_warning
 from core.pipeline import build_pipeline
 from core.relationship_engine import RelationshipEngine
+from core.threat_intel_engine import ThreatIntelEngine
 from decision_engine.engine import DecisionEngine
 from events.scan_events import AFTER_ANALYZER, AFTER_SCAN, BEFORE_ANALYZER, BEFORE_SCAN, SECRET_FOUND
 from models.scan_result import ScanResult
@@ -59,6 +60,7 @@ class Scanner:
         self.decision_engine = DecisionEngine()
         self.rule_based_decision_engine = RuleBasedDecisionEngine()
         self.relationship_engine = RelationshipEngine()
+        self.threat_intel_engine = ThreatIntelEngine()
         self.graph_engine = GraphEngine()
         self.attack_surface_graph = AttackSurfaceGraph()
         self.graph_renderer = GraphRenderer()

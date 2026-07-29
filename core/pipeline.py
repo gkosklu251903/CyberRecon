@@ -6,6 +6,7 @@ from typing import Any, Callable, Dict, List, Optional
 from core.config_loader import AppConfig
 from models.scan_context import ScanContext
 from models.scan_result import EMPTY_PORT_REPORT
+from models.threat_intel import EMPTY_THREAT_INTEL_REPORT
 from scanners.api_analysis import EMPTY_API_ANALYSIS_REPORT
 from scanners.auth_session_analysis import EMPTY_AUTH_SESSION_REPORT
 from scanners.secret_discovery import EMPTY_SECRET_DISCOVERY_REPORT
@@ -68,6 +69,16 @@ def build_pipeline(
 
     def _run_auth_session(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.auth_session_engine.analyze(ctx.http.url, ctx.http, ctx.soup)
+
+    def _run_threat_intel(ctx: ScanContext) -> Dict[str, Any]:
+        network_report = ctx.reports.get("network", {})
+        return scanner.threat_intel_engine.analyze(
+            domain=network_report.get("domain") or "",
+            ip_addresses=network_report.get("ip_addresses", []),
+            dns_records=network_report.get("dns_records", {}),
+            headers=ctx.raw_headers,
+            reverse_dns=network_report.get("reverse_dns", {}),
+        )
 
     def _run_decision_engine(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.rule_based_decision_engine.evaluate(ctx)
@@ -144,6 +155,13 @@ def build_pipeline(
             enabled=config.modules.auth_session,
         ),
         AnalyzerStep(
+            name="threat_intel",
+            run=_run_threat_intel,
+            empty_result=dict(EMPTY_THREAT_INTEL_REPORT),
+            enabled=config.modules.threat_intel,
+            depends_on=["network"],
+        ),
+        AnalyzerStep(
             name="scoring",
             run=_run_scoring,
             empty_result={},
@@ -188,7 +206,7 @@ def build_pipeline(
                     "recommendations_count": 0,
                 },
             },
-            depends_on=["scoring"],
+            depends_on=["scoring", "threat_intel"],
         ),
         AnalyzerStep(
             name="graph",
@@ -200,6 +218,6 @@ def build_pipeline(
                 "top_risk_nodes": [],
                 "attack_paths": [],
             },
-            depends_on=["decision_engine"],
+            depends_on=["decision_engine", "threat_intel"],
         ),
     ]
