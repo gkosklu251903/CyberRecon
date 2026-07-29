@@ -162,6 +162,10 @@ def build_pipeline(
                 "confidence": {},
                 "mitre_mappings": [],
                 "mitre_tactic_summary": {},
+                "owasp_mappings": [],
+                "owasp_category_summary": {},
+                "owasp_coverage": {"categories_found": 0, "total_categories": 10},
+                "intelligence": [],
                 "summary": {
                     "overall_risk": "Unknown",
                     "attack_surface_score": 0,

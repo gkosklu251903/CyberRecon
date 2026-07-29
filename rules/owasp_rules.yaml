@@ -1,0 +1,99 @@
+# finding_type -> OWASP Top 10:2021 category + confidence + evidence/source. finding_type
+# uses the same condition vocabulary core/decision_engine.py already extracts for
+# rules/*.yaml and rules/mitre_rules.yaml. No forced mappings: a finding_type with no
+# entry here simply produces no OWASP mapping (see core/owasp_engine.py).
+- id: OWASP-001
+  finding_type: missing_csp
+  owasp:
+    category: A05
+    confidence: 0.85
+  evidence: "Missing security header: Content-Security-Policy"
+  source: "HTTP response headers"
+
+- id: OWASP-002
+  finding_type: missing_hsts
+  owasp:
+    category: A05
+    confidence: 0.80
+  evidence: "Missing security header: Strict-Transport-Security"
+  source: "HTTP response headers"
+
+- id: OWASP-003
+  finding_type: missing_secure_cookie
+  owasp:
+    category: A05
+    confidence: 0.75
+  evidence: "Session/other cookie set without the Secure attribute"
+  source: "Set-Cookie response headers"
+
+- id: OWASP-004
+  finding_type: missing_httponly_cookie
+  owasp:
+    category: A05
+    confidence: 0.75
+  evidence: "Session/other cookie set without the HttpOnly attribute"
+  source: "Set-Cookie response headers"
+
+- id: OWASP-005
+  finding_type: missing_authentication
+  owasp:
+    category: A01
+    confidence: 0.80
+  evidence: "A state-changing or sensitive endpoint is reachable without authentication"
+  source: "API discovery / authentication analysis"
+
+- id: OWASP-006
+  finding_type: git_exposure
+  owasp:
+    category: A02
+    confidence: 0.85
+  evidence: "Exposed .git directory can leak source, history, and embedded credentials"
+  source: "Secret discovery (git exposure probe)"
+
+- id: OWASP-007
+  finding_type: possible_secret
+  owasp:
+    category: A02
+    confidence: 0.75
+  evidence: "Likely secret/credential material found in page or script content"
+  source: "Secret discovery (content scan)"
+
+- id: OWASP-008
+  finding_type: cms_eol_version
+  owasp:
+    category: A06
+    confidence: 0.90
+  evidence: "Detected CMS major version is end-of-life and unsupported"
+  source: "CMS & framework fingerprint"
+
+- id: OWASP-009
+  finding_type: cms_outdated_version
+  owasp:
+    category: A06
+    confidence: 0.75
+  evidence: "Detected CMS version is behind the latest supported release"
+  source: "CMS & framework fingerprint"
+
+- id: OWASP-010
+  finding_type: jwt_alg_none
+  owasp:
+    category: A07
+    confidence: 0.90
+  evidence: "JWT accepted with algorithm \"none\", bypassing signature verification"
+  source: "Authentication & session analysis (JWT)"
+
+- id: OWASP-011
+  finding_type: graphql_introspection_enabled
+  owasp:
+    category: A05
+    confidence: 0.70
+  evidence: "GraphQL introspection is enabled, revealing the full schema"
+  source: "API discovery (GraphQL probe)"
+
+- id: OWASP-012
+  finding_type: directory_listing
+  owasp:
+    category: A05
+    confidence: 0.70
+  evidence: "Directory listing is enabled, exposing file/directory structure"
+  source: "Secret discovery (directory listing probe)"

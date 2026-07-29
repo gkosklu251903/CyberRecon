@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Set
 from core.confidence_engine import ConfidenceEngine
 from core.correlation_engine import CorrelationEngine
 from core.mitre_engine import MitreEngine
+from core.owasp_engine import OwaspEngine
 from core.recommendation_engine import RecommendationEngine
 from core.rule_engine import Rule, RuleEngine
 from core.scoring_engine import ScoringEngine
@@ -52,6 +53,7 @@ class RuleBasedDecisionEngine:
         self.correlation_engine = CorrelationEngine()
         self.scoring_engine = ScoringEngine()
         self.mitre_engine = MitreEngine()
+        self.owasp_engine = OwaspEngine()
 
     def evaluate(self, context: ScanContext) -> Dict[str, Any]:
         reports = context.reports
@@ -63,6 +65,10 @@ class RuleBasedDecisionEngine:
         correlation_bonus = self.correlation_engine.total_bonus(correlation_matches)
         mitre_mappings = self.mitre_engine.map_conditions(conditions)
         mitre_tactic_summary = self.mitre_engine.tactic_summary(mitre_mappings)
+        owasp_mappings = self.owasp_engine.map_conditions(conditions)
+        owasp_category_summary = self.owasp_engine.category_summary(owasp_mappings)
+        owasp_coverage = self.owasp_engine.coverage(owasp_mappings)
+        intelligence = self._correlate_intelligence(mitre_mappings, owasp_mappings)
 
         merged_findings = self._merge_findings(decision_report.get("findings", []), rule_matches)
         priority_findings = merged_findings[:TOP_FINDINGS_LIMIT]
@@ -92,6 +98,10 @@ class RuleBasedDecisionEngine:
             "confidence": confidence,
             "mitre_mappings": [mapping.to_dict() for mapping in mitre_mappings],
             "mitre_tactic_summary": mitre_tactic_summary,
+            "owasp_mappings": [mapping.to_dict() for mapping in owasp_mappings],
+            "owasp_category_summary": owasp_category_summary,
+            "owasp_coverage": owasp_coverage,
+            "intelligence": intelligence,
             "summary": {
                 "overall_risk": overall_risk,
                 "attack_surface_score": attack_surface_score,
@@ -165,6 +175,23 @@ class RuleBasedDecisionEngine:
             category = finding.get("category") or "Other"
             groups[category] = groups.get(category, 0) + 1
         return groups
+
+    def _correlate_intelligence(
+        self, mitre_mappings: List[Any], owasp_mappings: List[Any]
+    ) -> List[Dict[str, Any]]:
+        """Joins MITRE and OWASP mappings by finding_type (Ders 24 item 10) - the same
+        finding classified from two different security perspectives at once."""
+        mitre_by_type = {mapping.finding_type: mapping.to_dict() for mapping in mitre_mappings}
+        owasp_by_type = {mapping.finding_type: mapping.to_dict() for mapping in owasp_mappings}
+        finding_types = sorted(set(mitre_by_type) | set(owasp_by_type))
+        return [
+            {
+                "finding_type": finding_type,
+                "owasp": owasp_by_type.get(finding_type),
+                "mitre": mitre_by_type.get(finding_type),
+            }
+            for finding_type in finding_types
+        ]
 
     def _build_confidence(self, context: ScanContext) -> Dict[str, Any]:
         confidence: Dict[str, Any] = {}

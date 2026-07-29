@@ -1,0 +1,88 @@
+# Local OWASP Top 10:2021 taxonomy. `name` matches the canonical strings already used
+# throughout this codebase (e.g. analyzers/headers_analyzer.py, decision_engine/mappings.py)
+# so f"{id}:2021-{name}" reproduces existing "A01:2021-Broken Access Control"-style strings.
+- id: A01
+  name: Broken Access Control
+  description: >
+    Restrictions on what authenticated users are allowed to do are often not properly
+    enforced, letting attackers access other users' accounts, view sensitive files, or
+    modify data/access rights.
+  references:
+    - https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+
+- id: A02
+  name: Cryptographic Failures
+  description: >
+    Failures related to cryptography (or lack thereof), often leading to exposure of
+    sensitive data such as credentials, health records, or personal information.
+  references:
+    - https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+
+- id: A03
+  name: Injection
+  description: >
+    User-supplied data is not validated, filtered, or sanitized, allowing hostile data to
+    be interpreted as part of a command or query (SQL, NoSQL, OS command, LDAP, etc.).
+  references:
+    - https://owasp.org/Top10/A03_2021-Injection/
+
+- id: A04
+  name: Insecure Design
+  description: >
+    Risks related to design and architectural flaws, calling for more use of threat
+    modeling, secure design patterns, and reference architectures.
+  references:
+    - https://owasp.org/Top10/A04_2021-Insecure_Design/
+
+- id: A05
+  name: Security Misconfiguration
+  description: >
+    Missing appropriate security hardening, improperly configured permissions, unnecessary
+    features enabled, default accounts/passwords still active, or verbose error handling
+    that reveals stack traces or other overly informative messages.
+  references:
+    - https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+
+- id: A06
+  name: Vulnerable and Outdated Components
+  description: >
+    Using components (libraries, frameworks, CMS, other software modules) with known
+    vulnerabilities, or that are out of date/unsupported.
+  references:
+    - https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/
+
+- id: A07
+  name: Identification and Authentication Failures
+  description: >
+    Confirmation of the user's identity, authentication, and session management is
+    critical to protect against authentication-related attacks; failures here often allow
+    account takeover.
+  references:
+    - https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/
+
+- id: A08
+  name: Software and Data Integrity Failures
+  description: >
+    Code and infrastructure that does not protect against integrity violations, such as
+    relying on plugins/libraries/modules from untrusted sources or insecure CI/CD
+    pipelines and auto-update mechanisms without verifying integrity.
+  references:
+    - https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/
+
+- id: A09
+  name: Security Logging and Monitoring Failures
+  description: >
+    Insufficient logging, detection, monitoring, and active response, which allows
+    attackers to further attack systems, maintain persistence, and pivot without being
+    detected.
+  references:
+    - https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/
+
+- id: A10
+  name: Server-Side Request Forgery
+  description: >
+    An SSRF flaw occurs whenever a web application fetches a remote resource without
+    validating the user-supplied URL, allowing an attacker to coerce the application into
+    sending requests to unintended destinations.
+  references:
+    - https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/

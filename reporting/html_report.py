@@ -680,6 +680,44 @@ HTML_TEMPLATE = """<!doctype html>
       <p>No technique mappings.</p>
     {% endif %}
   </div>
+
+  {% set owasp_mappings = report.decision_engine.owasp_mappings if report.decision_engine else [] %}
+  {% set owasp_summary = report.decision_engine.owasp_category_summary if report.decision_engine else {} %}
+  {% set owasp_coverage = report.decision_engine.owasp_coverage if report.decision_engine else {} %}
+  <div class="section">
+    <h2>OWASP Top 10 Analysis</h2>
+    {% if owasp_coverage %}
+      <p>Coverage: {{ owasp_coverage.categories_found }} / {{ owasp_coverage.total_categories }} categories</p>
+    {% endif %}
+    {% if owasp_summary %}
+      <table>
+        <tr><th>Category</th><th>Findings</th></tr>
+        {% for category, count in owasp_summary.items() %}
+          <tr><td>{{ category }}</td><td>{{ count }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No OWASP Top 10 mappings.</p>
+    {% endif %}
+
+    <h3>Finding Mappings</h3>
+    {% if owasp_mappings %}
+      <table>
+        <tr><th>Finding</th><th>Category</th><th>Confidence</th><th>Evidence</th><th>Source</th></tr>
+        {% for mapping in owasp_mappings %}
+          <tr>
+            <td>{{ mapping.finding_type }}</td>
+            <td>{{ mapping.category_id }} - {{ mapping.category_name }}</td>
+            <td>{{ (mapping.confidence * 100) | round | int }}% ({{ mapping.confidence_label }})</td>
+            <td>{{ mapping.evidence }}</td>
+            <td>{{ mapping.source }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No finding mappings.</p>
+    {% endif %}
+  </div>
 </body>
 </html>
 """

@@ -255,6 +255,44 @@
         </tbody>
       </table>
     {% endif %}
+
+    <p style="margin-top: 10px;"><strong>OWASP Top 10</strong></p>
+    {% if report.decision_engine.owasp_coverage %}
+      <p><strong>Coverage:</strong> {{ report.decision_engine.owasp_coverage.categories_found }} / {{ report.decision_engine.owasp_coverage.total_categories }} categories</p>
+    {% endif %}
+    {% set owasp_counts = report.decision_engine.owasp_category_summary %}
+    {% set owasp_max = (owasp_counts.values() | list | max) if owasp_counts else 0 %}
+    {% if owasp_counts %}
+      <div class="chart-bars">
+        {% for category, count in owasp_counts.items() %}
+          <div class="chart-row">
+            <span>{{ category }}</span>
+            <div class="chart-track">
+              <div class="chart-fill" style="width: {{ (count / owasp_max * 100) if owasp_max else 0 }}%; background: var(--accent);"></div>
+            </div>
+            <span>{{ count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No OWASP Top 10 mappings.</p>
+    {% endif %}
+    {% if report.decision_engine.owasp_mappings %}
+      <table>
+        <thead><tr><th>Finding</th><th>Category</th><th>Confidence</th><th>Evidence</th><th>Source</th></tr></thead>
+        <tbody>
+          {% for mapping in report.decision_engine.owasp_mappings %}
+            <tr>
+              <td>{{ mapping.finding_type }}</td>
+              <td>{{ mapping.category_id }} &ndash; {{ mapping.category_name }}</td>
+              <td>{{ (mapping.confidence * 100) | round | int }}% <span class="muted">({{ mapping.confidence_label }})</span></td>
+              <td class="muted">{{ mapping.evidence }}</td>
+              <td class="muted">{{ mapping.source }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
   </div>
   {% endif %}
 

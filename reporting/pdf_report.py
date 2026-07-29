@@ -309,5 +309,63 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
         story.append(mapping_table)
         story.append(Spacer(1, 12))
 
+    owasp_summary = decision_engine.get("owasp_category_summary", {})
+    owasp_mappings = decision_engine.get("owasp_mappings", [])
+    owasp_coverage = decision_engine.get("owasp_coverage", {})
+
+    story.append(Paragraph("OWASP Top 10 Analysis", styles["Heading2"]))
+    if owasp_coverage:
+        story.append(
+            Paragraph(
+                f"Coverage: {owasp_coverage.get('categories_found', 0)} / "
+                f"{owasp_coverage.get('total_categories', 10)} categories",
+                styles["Normal"],
+            )
+        )
+        story.append(Spacer(1, 6))
+    if owasp_summary:
+        summary_rows = [["Category", "Findings"]] + [
+            [category, str(count)] for category, count in owasp_summary.items()
+        ]
+        category_table = Table(summary_rows, colWidths=[300, 200])
+        category_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                ]
+            )
+        )
+        story.append(category_table)
+    else:
+        story.append(Paragraph("No OWASP Top 10 mappings.", styles["Normal"]))
+    story.append(Spacer(1, 12))
+
+    if owasp_mappings:
+        owasp_rows = [["Finding", "Category", "Confidence", "Evidence", "Source"]] + [
+            [
+                mapping.get("finding_type", "-"),
+                f"{mapping.get('category_id', '-')} - {mapping.get('category_name', '-')}",
+                f"{round(mapping.get('confidence', 0) * 100)}% ({mapping.get('confidence_label', '-')})",
+                mapping.get("evidence", "-"),
+                mapping.get("source", "-"),
+            ]
+            for mapping in owasp_mappings
+        ]
+        owasp_table = Table(owasp_rows, colWidths=[80, 110, 80, 150, 80])
+        owasp_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7),
+                ]
+            )
+        )
+        story.append(owasp_table)
+        story.append(Spacer(1, 12))
+
     doc.build(story)
     return output_path
