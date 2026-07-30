@@ -2,6 +2,7 @@ from typing import Any, Dict, List, Optional
 
 from core.correlation.correlation_engine import AssetFindingCorrelationEngine
 from core.correlation.correlation_graph import CorrelationGraphBuilder
+from core.posture.posture_engine import SecurityPostureEngine
 from models.finding_lifecycle import FindingLifecycle
 
 SEVERITY_LEVELS = ("Critical", "High", "Medium", "Low")
@@ -36,6 +37,23 @@ def build_report(
         target=scan_result.get("target", ""),
         condition_correlations=(decision_engine_report.get("advanced_risk", {}) or {}).get("correlations", []),
         lifecycles=lifecycles or [],
+    )
+
+    # Ders 34: Security Posture Engine - combines Ders 31's risk, Ders 33's correlation
+    # (computed just above) and Ders 32's history/trend into one overall score/grade,
+    # rather than a fourth independent scoring pass.
+    risk_trend = (historical or {}).get("risk_trend", {}).get("trend") if (historical or {}).get("available") else None
+    security_posture = SecurityPostureEngine().evaluate(
+        target=scan_result.get("target", ""),
+        findings=decision_engine_report.get("priority_findings", []),
+        network_report=scan_result.get("network_report", {}),
+        threat_intel_report=scan_result.get("threat_intel", {}),
+        port_report=scan_result.get("port_report", {}),
+        api_report=api_report,
+        lifecycles=lifecycles or [],
+        correlation_results=asset_correlation_results,
+        risk_trend=risk_trend,
+        recommendations=decision_engine_report.get("recommendations", []),
     )
 
     return {
@@ -115,4 +133,5 @@ def build_report(
         "historical": historical if historical is not None else {"available": False},
         "asset_correlation": [result.to_dict() for result in asset_correlation_results],
         "correlation_graph": CorrelationGraphBuilder().build(asset_correlation_results),
+        "security_posture": security_posture.to_dict(),
     }

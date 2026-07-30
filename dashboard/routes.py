@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from core.config_loader import available_profiles, load_config
 from core.history.history_manager import HistoryManager
+from core.posture.posture_aggregator import PostureAggregator
 from dashboard import store
 from dashboard.websocket import manager
 from models.target import Target
@@ -125,6 +126,11 @@ async def _run_scan_job(scan_id: str, payload: ScanCreateRequest) -> None:
     html_path = save_html_report(report_payload, scan_dir / "report.html")
     pdf_path = save_pdf_report(report_payload, scan_dir / "report.pdf")
 
+    posture = report_payload["security_posture"]["security_posture"]
+    PostureAggregator().record_snapshot(
+        scan_id=scan_id, target=history_target, score=posture["score"], grade=posture["grade"]
+    )
+
     decision = result["decision_report"]
     open_ports = [p["port"] for p in result.get("port_report", {}).get("ports", []) if p["status"] == "OPEN"]
     summary = {
@@ -207,6 +213,19 @@ async def api_history(target: str) -> Dict[str, Any]:
         "target": target,
         "scans": [snapshot.to_dict() for snapshot in history_manager.get_history(target)],
         "comparison": history_manager.compare(target),
+    }
+
+
+@api_router.get("/posture/{target}")
+async def api_posture(target: str) -> Dict[str, Any]:
+    """Ders 34 item 16: posture score/grade history + trend for a target's dashboard
+    widget - snapshots recorded once per scan in _run_scan_job, read back here rather
+    than recomputed."""
+    posture_aggregator = PostureAggregator()
+    return {
+        "target": target,
+        "snapshots": [snapshot.to_dict() for snapshot in posture_aggregator.get_snapshots(target)],
+        "trend": posture_aggregator.posture_trend(target).to_dict(),
     }
 
 

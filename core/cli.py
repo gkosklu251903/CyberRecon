@@ -17,6 +17,7 @@ from core.orchestrator.retry_manager import RetryManager
 from core.orchestrator.scan_job import ScanJob, ScanJobStatus
 from core.orchestrator.scan_orchestrator import ScanOrchestrator
 from core.orchestrator.worker import Worker
+from core.posture.posture_aggregator import PostureAggregator
 from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
 from core.target_loader import load_targets
 from models.target import Target
@@ -297,6 +298,12 @@ def scan(
     report_payload = build_report(
         result, historical=historical, lifecycles=history_manager.get_lifecycles(jobs[0].target.host)
     )
+
+    posture = report_payload["security_posture"]["security_posture"]
+    PostureAggregator().record_snapshot(
+        scan_id=scan_id, target=jobs[0].target.host, score=posture["score"], grade=posture["grade"]
+    )
+    _print_security_posture(report_payload["security_posture"])
 
     if scanner.plugin_manager is not None:
         scanner.plugin_manager.run_hook("on_before_report", {"target": target})
@@ -924,6 +931,26 @@ def _print_passive_recon_tables(passive_recon_report: dict[str, Any]) -> None:
         console.print(subdomain_table)
 
 
+def _print_security_posture(security_posture: dict[str, Any]) -> None:
+    """Ders 34 item 2/9: the headline Security Posture score/grade plus its per-factor
+    breakdown, so a CLI user sees *why* the score is what it is without opening the
+    JSON/HTML report."""
+    posture = security_posture.get("security_posture", {})
+    grade_style = {"A": "green", "B": "green", "C": "yellow", "D": "red", "F": "red"}.get(posture.get("grade"), "white")
+
+    table = Table(title="Security Posture")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("Score", f"{posture.get('score')}/100")
+    table.add_row("Grade", f"[{grade_style}]{posture.get('grade', '-')}[/{grade_style}]")
+    table.add_row("Risk", str(posture.get("risk")))
+    table.add_row("Trend", str(posture.get("trend")))
+    table.add_row("Decision Priority", str(posture.get("decision_priority")))
+    for factor in security_posture.get("breakdown", []):
+        table.add_row(factor["label"], f"{factor['points']}/{factor['max_points']}")
+    console.print(table)
+
+
 def _print_risk_trend(historical: dict[str, Any]) -> None:
     """Ders 32 items 2/8: prints the previous->current risk delta once a target has at
     least two recorded scans. Silently does nothing on a target's first-ever scan -
@@ -1005,6 +1032,8 @@ def _scan_multi_target(
     executor.run(jobs)
 
     history_manager = HistoryManager()
+    posture_aggregator = PostureAggregator()
+    posture_entries: list[dict[str, Any]] = []
     written_reports = 0
     for job in jobs:
         if not job.result:
@@ -1015,6 +1044,12 @@ def _scan_multi_target(
         report_payload = build_report(
             job.result, historical=historical, lifecycles=history_manager.get_lifecycles(label)
         )
+
+        posture = report_payload["security_posture"]["security_posture"]
+        posture_aggregator.record_snapshot(
+            scan_id=job.job_id, target=label, score=posture["score"], grade=posture["grade"]
+        )
+        posture_entries.append({"target": label, **posture})
 
         if shared_plugin_manager is not None:
             shared_plugin_manager.run_hook("on_before_report", {"target": label})
@@ -1033,6 +1068,11 @@ def _scan_multi_target(
             shared_plugin_manager.run_hook("on_after_report", {"target": label})
 
     report = orchestrator.build_report(scan_id, jobs, rejected, mode=mode, workers=workers)
+    report["security_posture"] = posture_aggregator.aggregate_scores(posture_entries)
+    console.print(
+        f"[dim]Overall Security Posture: {report['security_posture']['overall']['score']}/100 "
+        f"({report['security_posture']['overall']['grade']})[/dim]"
+    )
 
     summary_path = report_dir / "summary.json"
     _write_json(summary_path, report)

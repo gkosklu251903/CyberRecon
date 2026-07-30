@@ -1,0 +1,95 @@
+# Security Posture Engine (Ders 34).
+#
+# Turns everything Ders 31 (risk), Ders 32 (history), and Ders 33 (correlation) already
+# computed into one 0-100 "how healthy is this target" number - deliberately not a new
+# scoring pass over raw findings, just a second, higher-altitude combination of numbers
+# those three engines already produced.
+
+# Score -> letter grade (item 2). Checked from highest to lowest; a score gets the first
+# grade whose `min` it meets or exceeds. Explicitly not a real-world compliance grade -
+# this project's own posture model.
+grading:
+  - {min: 90, grade: "A"}
+  - {min: 80, grade: "B"}
+  - {min: 70, grade: "C"}
+  - {min: 60, grade: "D"}
+  - {min: 0, grade: "F"}
+
+# Per-factor ceilings (item 9's breakdown). Must sum to 100.
+weights:
+  risk: 25
+  critical: 20
+  persistence: 15
+  exposure: 15
+  correlation: 10
+  trend: 15
+
+# finding.severity -> how much it should weigh in the "how bad is this distribution"
+# factor (item 3/4) and the per-category health scores (item 10). 0-100 scale so a
+# category/factor with only Info findings still reads as "basically fine".
+severity_weight:
+  Critical: 100
+  High: 60
+  Medium: 30
+  Low: 10
+  Info: 2
+
+# Item 4's "Critical Finding Impact": a severity-weighted count of critical/high findings
+# saturates this factor to zero once it reaches `saturation` critical-equivalents, so 3
+# Criticals (or 1 Critical + 5 Highs, at critical_weight/high_weight below) zero it out
+# regardless of how many Low/Info findings also exist.
+critical_impact:
+  critical_weight: 1.0
+  high_weight: 0.4
+  saturation: 3
+
+# Item 7's exposure/attack-surface baseline safety ratio per classify_exposure() verdict
+# (core/risk/risk_factors.py, already computed from Ders 27's IP intelligence) - INTERNET
+# is the riskiest baseline, INTERNAL the safest, UNKNOWN the honest middle ground.
+exposure_safety_ratio:
+  INTERNET: 0.3
+  INTERNAL: 0.9
+  UNKNOWN: 0.6
+
+# A larger attack surface (open ports + discovered API endpoints) further discounts the
+# exposure factor - `scale` is the surface size at which the discount saturates.
+attack_surface_scale: 20
+
+# Ders 32's IMPROVING/STABLE/DEGRADING trend classification -> percentage of the `trend`
+# weight above. A single scan (no trend yet) is treated as STABLE, same honest default
+# core/history/trend_analyzer.py already uses.
+trend_percent:
+  IMPROVING: 100
+  STABLE: 60
+  DEGRADING: 20
+
+# Posture score -> risk label (item 11's `"risk": "MEDIUM"`). Inverse of a risk score:
+# a *high* posture score means *low* risk.
+risk_bands:
+  - {min: 80, risk: "LOW"}
+  - {min: 60, risk: "MEDIUM"}
+  - {min: 40, risk: "HIGH"}
+  - {min: 0, risk: "CRITICAL"}
+
+# Item 14's Decision Engine integration - posture score -> scan-level priority. Configurable
+# without touching core/decision_engine.py.
+decision_priority_bands:
+  - {max: 49, priority: "HIGH"}
+  - {max: 70, priority: "MEDIUM"}
+  - {max: 100, priority: "LOW"}
+
+# Item 10's posture categories - which finding categories (the same vocabulary
+# core/relationship_engine.CATEGORY_TO_NODE_TYPE / config/risk.yaml's asset_criticality
+# already use) feed each named posture category's health score. "Risk", "Persistence" and
+# "Historical Trend" aren't finding-category buckets - PostureAnalyzer computes those
+# directly from the same numbers the scoring factors above use.
+categories:
+  Configuration: [Header, Content, WebAnalysis]
+  Authentication: [AuthSession]
+  Technology: [CMS, TechFingerprint]
+  Exposure: [Network, Service, API]
+
+# How many of the scan's already-ranked recommendations to surface as this target's
+# "Priority Recommendations" (item 15) - RecommendationEngine (Ders 25) has already scored
+# and sorted them, this only takes the top slice.
+top_recommendations: 5
