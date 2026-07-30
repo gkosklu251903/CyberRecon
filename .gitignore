@@ -20,6 +20,9 @@ reports/*
 # Ders 32: local scan-history JSON store (runtime-generated, per-machine).
 data/history/
 
+# Ders 39: local CVE lookup cache (runtime-generated, per-machine).
+cache/vulnerabilities.json
+
 .vscode/
 .idea/
 *.swp

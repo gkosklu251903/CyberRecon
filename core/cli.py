@@ -18,9 +18,12 @@ from core.orchestrator.retry_manager import RetryManager
 from core.orchestrator.scan_job import ScanJob, ScanJobStatus
 from core.orchestrator.scan_orchestrator import ScanOrchestrator
 from core.orchestrator.worker import Worker
-from core.posture.posture_aggregator import PostureAggregator
 from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
+from core.posture.posture_aggregator import PostureAggregator
 from core.target_loader import load_targets
+from core.vulnerability.severity_analyzer import load_vulnerability_config
+from core.vulnerability.vulnerability_cache import VulnerabilityCache, build_source
+from core.vulnerability.vulnerability_engine import VulnerabilityEngine
 from models.target import Target
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
@@ -1481,6 +1484,102 @@ def _print_attack_surface(surface: Any) -> None:
             f"[dim]Attack Surface {surface.trend['trend'].title()}: {sign}{surface.trend['percent']}% "
             f"({surface.trend['previous']} -> {surface.trend['current']})[/dim]"
         )
+
+
+@app.command("vulnerabilities")
+def vulnerabilities_command(
+    target: str = typer.Argument(
+        ...,
+        help="Target to assess, or the literal 'update' to refresh the local CVE cache "
+        "(Ders 39 item 25).",
+    ),
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="Never touch the network - use only the local CVE cache/seed data (Ders 39 item 14).",
+    ),
+) -> None:
+    """Ders 39's Vulnerability Intelligence - correlates each discovered technology/
+    service and its detected version against known CVEs. Every result is a Potential
+    Match (item 17): CyberRecon never runs or confirms an exploit to prove one."""
+    show_banner()
+
+    if target.strip().lower() == "update":
+        _update_vulnerability_cache()
+        return
+
+    config = load_config()
+    set_level(config.logging.level)
+
+    orchestrator = ScanOrchestrator()
+    scan_id, jobs, rejected = orchestrator.prepare([target])
+    if not jobs:
+        reason = rejected[0]["reason"] if rejected else "invalid target"
+        console.print(f"[red]Cannot assess {target!r}: {reason}[/red]")
+        raise typer.Exit(code=1)
+    job_target = jobs[0].target
+
+    result = Scanner(config).scan(
+        job_target.url,
+        ports=_parse_ports(ports) if ports else None,
+        port_range=port_range or None,
+        scan_id=scan_id,
+    )
+
+    attack_surface = AttackSurfaceEngine().build(target=job_target.host, graph=result.get("graph", {}))
+    matches = VulnerabilityEngine().correlate_from_scan(attack_surface, result, offline=offline)
+
+    console.print(f"\n[bold]Target:[/bold] {job_target.host}\n")
+
+    if not matches:
+        console.print("[green]No potential CVE matches found for the detected technologies/services.[/green]")
+        return
+
+    table = Table(title="Potential Matches")
+    table.add_column("Severity")
+    table.add_column("CVE")
+    table.add_column("CVSS")
+    table.add_column("Confidence")
+    table.add_column("Asset")
+    for match in matches:
+        table.add_row(
+            match.vulnerability.severity,
+            match.vulnerability.cve_id,
+            f"{match.vulnerability.cvss_score:.1f}",
+            match.confidence_label,
+            match.asset,
+        )
+    console.print(table)
+    console.print(f"\n[bold]Total: {len(matches)}[/bold]")
+
+
+def _update_vulnerability_cache() -> None:
+    """Ders 39 item 25 - refreshes the local CVE cache for every configured product
+    (config/vulnerability.yaml's `update.products`), independent of any target being
+    scanned. NVD/Validate/Normalize/Cache (item 25's flow) - `build_source()` already
+    validates and normalizes every record before it ever reaches the cache."""
+    config = load_vulnerability_config()
+    products = config.get("update", {}).get("products", [])
+    if not products:
+        console.print("[yellow]No products configured under vulnerability.update.products.[/yellow]")
+        return
+
+    source = build_source(config)
+    cache_config = config.get("cache", {})
+    cache = VulnerabilityCache(
+        path=Path(cache_config["path"]) if cache_config.get("path") else None,
+        ttl_days=cache_config.get("ttl_days", 7),
+    )
+
+    console.print("[dim]Updating local CVE cache...[/dim]")
+    for product in products:
+        vulnerabilities = source.fetch(product)
+        if vulnerabilities:
+            cache.put(product, vulnerabilities)
+        console.print(f"  {product}: {len(vulnerabilities)} record(s)")
+    console.print("[green]CVE cache updated.[/green]")
 
 
 @app.command()

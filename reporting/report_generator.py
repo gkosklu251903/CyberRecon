@@ -5,6 +5,7 @@ from core.correlation.correlation_engine import AssetFindingCorrelationEngine
 from core.correlation.correlation_graph import CorrelationGraphBuilder
 from core.posture.posture_analyzer import DEFAULT_SEVERITY_WEIGHT
 from core.posture.posture_engine import SecurityPostureEngine
+from core.vulnerability.vulnerability_engine import VulnerabilityEngine
 from models.attack_surface import EXPOSURE_EXTERNAL
 from models.finding_lifecycle import FindingLifecycle
 
@@ -84,6 +85,20 @@ def build_report(
         "unknown": len(attack_surface.unknown_assets),
     }
 
+    # Ders 39: Vulnerability Intelligence & CVE Correlation - matches each asset's
+    # detected technology/version (Ders 3/4) against known CVEs, folding in that same
+    # asset's Exposure/Criticality (Ders 38, just computed above) so the same CVE can
+    # carry a different operational priority depending on which asset it was found on.
+    # Every match is POTENTIAL only - this never runs or confirms an exploit.
+    vulnerability_engine = VulnerabilityEngine()
+    vulnerability_matches = vulnerability_engine.correlate_from_scan(attack_surface, scan_result)
+    vulnerability_summary = vulnerability_engine.summary(vulnerability_matches)
+    posture_vulnerabilities = {
+        "potential_matches": vulnerability_summary["total_matches"],
+        "critical": vulnerability_summary["critical"],
+        "high": vulnerability_summary["high"],
+    }
+
     # Ders 34: Security Posture Engine - combines Ders 31's risk, Ders 33's correlation
     # (computed just above) and Ders 32's history/trend into one overall score/grade,
     # rather than a fourth independent scoring pass.
@@ -100,6 +115,7 @@ def build_report(
         risk_trend=risk_trend,
         recommendations=decision_engine_report.get("recommendations", []),
         attack_surface=posture_attack_surface,
+        vulnerabilities=posture_vulnerabilities,
     )
 
     return {
@@ -175,6 +191,11 @@ def build_report(
         "decision_engine": scan_result.get("decision_engine", {}),
         "graph": scan_result.get("graph", {}),
         "attack_surface_intelligence": attack_surface_dict,
+        "vulnerability_intelligence": {
+            "summary": vulnerability_summary,
+            "matches": [match.to_dict() for match in vulnerability_matches],
+            "by_asset": vulnerability_engine.by_asset(vulnerability_matches),
+        },
         "threat_intelligence": scan_result.get("threat_intel", {}),
         "passive_recon": scan_result.get("passive_recon", {}),
         "historical": historical if historical is not None else {"available": False},

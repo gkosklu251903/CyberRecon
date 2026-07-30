@@ -65,6 +65,7 @@ class Report:
     findings: List[Dict[str, Any]] = field(default_factory=list)
     correlations: List[Dict[str, Any]] = field(default_factory=list)
     attack_surface: Dict[str, Any] = field(default_factory=dict)
+    vulnerabilities: Dict[str, Any] = field(default_factory=dict)
     historical_analysis: Dict[str, Any] = field(default_factory=dict)
     mitre_mapping: Dict[str, Any] = field(default_factory=dict)
     owasp_mapping: Dict[str, Any] = field(default_factory=dict)
@@ -87,6 +88,7 @@ class Report:
             "findings": self.findings,
             "correlations": self.correlations,
             "attack_surface": self.attack_surface,
+            "vulnerabilities": self.vulnerabilities,
             "historical_analysis": self.historical_analysis,
             "mitre_mapping": self.mitre_mapping,
             "owasp_mapping": self.owasp_mapping,
@@ -128,6 +130,12 @@ class Report:
         findings = decision_engine.get("priority_findings", [])
         graph = report.get("graph", {}) or {}
         attack_surface_intelligence = report.get("attack_surface_intelligence", {}) or {}
+        raw_vulnerability_intelligence = report.get("vulnerability_intelligence", {}) or {}
+        vulnerability_intelligence = {
+            "summary": raw_vulnerability_intelligence.get("summary", {}),
+            "matches": raw_vulnerability_intelligence.get("matches", []),
+            "by_asset": raw_vulnerability_intelligence.get("by_asset", {}),
+        }
 
         metadata = ReportMetadata(
             report_id=f"R-{datetime.now(timezone.utc):%Y}-{uuid.uuid4().hex[:6].upper()}",
@@ -161,6 +169,10 @@ class Report:
                 "top_risky_assets": attack_surface_intelligence.get("top_risky_assets", []),
                 "shadow_assets": attack_surface_intelligence.get("shadow_assets", {}),
             },
+            # Ders 39 item 21/22/23 - "Vulnerability Intelligence" report section: overall
+            # Potential Matches + severity counts, the flattened CVE match list (item 23's
+            # JSON shape), and the same matches grouped per asset (item 22).
+            vulnerabilities=vulnerability_intelligence,
             historical_analysis=_build_historical_analysis(historical),
             mitre_mapping={
                 "tactic_summary": decision_engine.get("mitre_tactic_summary", {}),
