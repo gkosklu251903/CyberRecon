@@ -2,6 +2,7 @@ from typing import Any, Dict, List, Optional
 
 from core.correlation.correlation_engine import AssetFindingCorrelationEngine
 from core.correlation.correlation_graph import CorrelationGraphBuilder
+from core.posture.posture_analyzer import DEFAULT_SEVERITY_WEIGHT
 from core.posture.posture_engine import SecurityPostureEngine
 from models.finding_lifecycle import FindingLifecycle
 
@@ -15,6 +16,29 @@ def _severity_counts(findings: list) -> Dict[str, int]:
         if severity in counts:
             counts[severity] += 1
     return counts
+
+
+def _plugin_findings(plugin_results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Ders 35 item 17: Plugin -> Finding -> Correlation Engine -> Risk Engine -> Security
+    Posture. Plugin findings run *after* Ders 31's AdvancedRiskEngine already scored this
+    scan's own findings, so they never went through RiskScorer - they get an honest stand-in
+    score straight off their declared severity (the same 0-100 "how bad" scale Ders 34's
+    posture categories already use), not a fabricated advanced-risk breakdown."""
+    findings: List[Dict[str, Any]] = []
+    for result in plugin_results:
+        for finding in result.get("findings") or []:
+            if not finding.get("title"):
+                continue
+            scored = dict(finding)
+            scored.setdefault("category", "Plugin")
+            if not isinstance(scored.get("risk"), dict):
+                severity = scored.get("severity", "Info")
+                scored["risk"] = {
+                    "score": DEFAULT_SEVERITY_WEIGHT.get(severity, DEFAULT_SEVERITY_WEIGHT["Info"]),
+                    "priority": severity,
+                }
+            findings.append(scored)
+    return findings
 
 
 def build_report(
@@ -32,8 +56,11 @@ def build_report(
     # Knowledge Graph (scan_result["graph"]) and Ders 31's condition-chains already scored
     # by asset, folding in Ders 32's finding lifecycles for historical persistence.
     decision_engine_report = scan_result.get("decision_engine", {}) or {}
+    all_findings = decision_engine_report.get("priority_findings", []) + _plugin_findings(
+        scan_result.get("plugin_results", [])
+    )
     asset_correlation_results = AssetFindingCorrelationEngine().correlate(
-        findings=decision_engine_report.get("priority_findings", []),
+        findings=all_findings,
         target=scan_result.get("target", ""),
         condition_correlations=(decision_engine_report.get("advanced_risk", {}) or {}).get("correlations", []),
         lifecycles=lifecycles or [],
@@ -45,7 +72,7 @@ def build_report(
     risk_trend = (historical or {}).get("risk_trend", {}).get("trend") if (historical or {}).get("available") else None
     security_posture = SecurityPostureEngine().evaluate(
         target=scan_result.get("target", ""),
-        findings=decision_engine_report.get("priority_findings", []),
+        findings=all_findings,
         network_report=scan_result.get("network_report", {}),
         threat_intel_report=scan_result.get("threat_intel", {}),
         port_report=scan_result.get("port_report", {}),

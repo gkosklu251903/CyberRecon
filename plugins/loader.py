@@ -36,9 +36,21 @@ class PluginLoader:
                 "registry.py",
                 "config.py",
                 "context.py",
+                "lifecycle.py",
+                "plugin_result.py",
             }:
                 continue
-            if path.stem in {"__init__", "base", "loader", "manager", "registry", "config", "context"}:
+            if path.stem in {
+                "__init__",
+                "base",
+                "loader",
+                "manager",
+                "registry",
+                "config",
+                "context",
+                "lifecycle",
+                "plugin_result",
+            }:
                 continue
             try:
                 module_name = ".".join(path.relative_to(base_dir).with_suffix("").parts)

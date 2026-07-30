@@ -9,6 +9,7 @@ from core.context import build_context
 from core.decision_engine import RuleBasedDecisionEngine
 from core.event_bus import EventBus
 from core.graph_engine import GraphEngine
+import core.logger as core_logger
 from core.logger import warning as log_warning
 from core.passive_recon.pipeline import PassiveReconPipeline
 from core.passive_recon.scope_manager import ScopeConfig
@@ -104,6 +105,7 @@ class Scanner:
         ports: None | list[int] = None,
         port_range: None | str = None,
         progress_callback: Optional[Callable[[str], None]] = None,
+        scan_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         def _report_progress(stage: str) -> None:
             if progress_callback is not None:
@@ -119,7 +121,7 @@ class Scanner:
 
         _report_progress("plugins")
         plugin_results = self._run_plugins(
-            target, context.http, ports, context.reports.get("scoring", {})
+            target, context.http, ports, context.reports.get("scoring", {}), context.reports, scan_id
         )
 
         result = ScanResult.from_context(target, context, plugin_results)
@@ -128,12 +130,17 @@ class Scanner:
         self.event_bus.publish(AFTER_SCAN, {"target": target})
         return result.to_dict()
 
-    def _run_plugins(self, target, response, ports, decision_report):
+    def _run_plugins(self, target, response, ports, decision_report, shared_results, scan_id):
         if self.plugin_manager is None:
             return [{"name": "Plugins", "status": "disabled", "output": "Plugin system disabled in config"}]
 
         plugin_context = PluginContext(
             target=target,
+            config=self.plugin_manager.config,
+            scan_id=scan_id,
+            metadata={"module": "scanners.scanner"},
+            shared_results=shared_results,
+            logger=core_logger,
             http=response,
             headers=dict(response.headers),
             ports=ports or [],

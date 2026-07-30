@@ -46,6 +46,32 @@ def _parse_ports(value: str) -> list[int] | None:
     return sorted(set(ports)) if ports else None
 
 
+def _build_plugin_manager(
+    config: AppConfig, only: list[str], disabled: list[str]
+) -> Optional[PluginManager]:
+    """Ders 35 item 15's `--plugin`/`--disable-plugin` scan flags - loaded once here so
+    both the single- and multi-target scan paths apply the same per-run filtering on top
+    of config/plugins.yaml's persistent enable/disable state."""
+    if not config.plugins.enabled:
+        return None
+
+    manager = PluginManager()
+    manager.load_plugins()
+
+    if only:
+        wanted = {name.lower() for name in only}
+        manager.plugins = [plugin for plugin in manager.plugins if plugin.name.lower() in wanted]
+        for name in only:
+            if not manager.enable_plugin(name):
+                log_warning(f"--plugin {name!r} does not match any discovered plugin")
+
+    for name in disabled:
+        if not manager.disable_plugin(name):
+            log_warning(f"--disable-plugin {name!r} does not match any discovered plugin")
+
+    return manager
+
+
 @app.command()
 def scan(
     targets: list[str] = typer.Argument(
@@ -167,6 +193,16 @@ def scan(
         "--no-plugins",
         help="Disable the plugin system for this run.",
     ),
+    only_plugins: list[str] = typer.Option(
+        [],
+        "--plugin",
+        help="Only run this plugin (repeatable, Ders 35 item 15). Default runs every enabled plugin.",
+    ),
+    disabled_plugins: list[str] = typer.Option(
+        [],
+        "--disable-plugin",
+        help="Disable this plugin for this run only, without touching config/plugins.yaml (repeatable).",
+    ),
     parallel_scan: Optional[bool] = typer.Option(
         None,
         "--parallel/--no-parallel",
@@ -275,6 +311,8 @@ def scan(
             config=config,
             parsed_ports=parsed_ports,
             port_range=port_range or None,
+            only_plugins=only_plugins,
+            disabled_plugins=disabled_plugins,
             report_dir=report_dir,
             resolved_html=resolved_html,
             resolved_pdf=resolved_pdf,
@@ -286,8 +324,9 @@ def scan(
         return
 
     target = jobs[0].target.url
-    scanner = Scanner(config)
-    result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None)
+    plugin_manager = _build_plugin_manager(config, only_plugins, disabled_plugins)
+    scanner = Scanner(config, plugin_manager=plugin_manager)
+    result = scanner.scan(target, ports=parsed_ports, port_range=port_range or None, scan_id=scan_id)
 
     history_manager = HistoryManager()
     history_manager.record(target=jobs[0].target.host, scan_result=result)
@@ -987,6 +1026,8 @@ def _scan_multi_target(
     all_reports: bool,
     output_format: str,
     output_file: Optional[Path],
+    only_plugins: Optional[list[str]] = None,
+    disabled_plugins: Optional[list[str]] = None,
 ) -> None:
     parallel_cfg = config.scan.parallel
     mode = "parallel" if parallel_cfg.enabled else "sequential"
@@ -999,10 +1040,7 @@ def _scan_multi_target(
         f"job_timeout={parallel_cfg.timeout or 'none'}s job_retries={retry_attempts}[/dim]"
     )
 
-    shared_plugin_manager = None
-    if config.plugins.enabled:
-        shared_plugin_manager = PluginManager()
-        shared_plugin_manager.load_plugins()
+    shared_plugin_manager = _build_plugin_manager(config, only_plugins or [], disabled_plugins or [])
 
     def _scan_one(target: Target) -> dict[str, Any]:
         return Scanner(config, plugin_manager=shared_plugin_manager).scan(
@@ -1138,41 +1176,70 @@ def version() -> None:
     console.print("[green]CyberRecon 3.0.0-alpha[/green]")
 
 
-@app.command("plugins")
-def list_plugins() -> None:
+plugins_app = typer.Typer(help="Manage CyberRecon plugins (Ders 35 item 15).")
+app.add_typer(plugins_app, name="plugins")
+
+
+@plugins_app.command("list")
+def plugins_list() -> None:
+    """Ders 35 item 5's "Registered Plugins" listing - every discovered plugin, its
+    version, category, and current enabled/disabled state."""
     show_banner()
     manager = PluginManager()
     manager.load_plugins()
+    table = Table(title="CyberRecon Plugins")
+    table.add_column("Name")
+    table.add_column("Version")
+    table.add_column("Category")
+    table.add_column("Status")
     for plugin in manager.list_plugins():
-        status = "enabled" if plugin["enabled"] else "disabled"
-        console.print(f"{plugin['name']} ({plugin['version']}) - {status}")
+        icon = "[green]✓[/green]" if plugin["enabled"] else "[red]✗[/red]"
+        table.add_row(plugin["name"], plugin["version"], plugin["category"], f"{icon} {plugin['status']}")
+    console.print(table)
 
 
-@app.command("plugin")
-def plugin_commands(action: str, name: str | None = None) -> None:
+@plugins_app.command("info")
+def plugins_info(name: str) -> None:
+    """Ders 35 item 15's `plugins info <name>` - full metadata for one plugin."""
     show_banner()
     manager = PluginManager()
     manager.load_plugins()
-    if action == "list":
-        for plugin in manager.list_plugins():
-            status = "enabled" if plugin["enabled"] else "disabled"
-            console.print(f"{plugin['name']} ({plugin['version']}) - {status}")
-        return
-    if not name:
-        console.print("[red]Plugin name is required.[/red]")
-        return
-    if action == "enable":
-        if manager.enable_plugin(name):
-            console.print(f"[green]Enabled plugin {name}[/green]")
-        else:
-            console.print(f"[red]Plugin not found: {name}[/red]")
-    elif action == "disable":
-        if manager.disable_plugin(name):
-            console.print(f"[yellow]Disabled plugin {name}[/yellow]")
-        else:
-            console.print(f"[red]Plugin not found: {name}[/red]")
+    metadata = manager.info(name)
+    if metadata is None:
+        console.print(f"[red]Plugin not found: {name}[/red]")
+        raise typer.Exit(code=1)
+
+    table = Table(title=f"Plugin: {metadata['name']}")
+    table.add_column("Field")
+    table.add_column("Value")
+    for field_name in ("version", "description", "author", "category", "status", "enabled"):
+        table.add_row(field_name, str(metadata.get(field_name)))
+    table.add_row("permissions", ", ".join(f"{k}={v}" for k, v in metadata.get("permissions", {}).items()))
+    console.print(table)
+
+
+@plugins_app.command("enable")
+def plugins_enable(name: str) -> None:
+    show_banner()
+    manager = PluginManager()
+    manager.load_plugins()
+    if manager.enable_plugin(name):
+        console.print(f"[green]Enabled plugin {name}[/green]")
     else:
-        console.print("[red]Use enable, disable, or list.[/red]")
+        console.print(f"[red]Plugin not found: {name}[/red]")
+        raise typer.Exit(code=1)
+
+
+@plugins_app.command("disable")
+def plugins_disable(name: str) -> None:
+    show_banner()
+    manager = PluginManager()
+    manager.load_plugins()
+    if manager.disable_plugin(name):
+        console.print(f"[yellow]Disabled plugin {name}[/yellow]")
+    else:
+        console.print(f"[red]Plugin not found: {name}[/red]")
+        raise typer.Exit(code=1)
 
 
 def _make_report_filename(target: str) -> str:

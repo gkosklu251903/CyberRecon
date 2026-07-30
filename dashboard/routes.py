@@ -101,6 +101,7 @@ async def _run_scan_job(scan_id: str, payload: ScanCreateRequest) -> None:
             ports=_parse_ports(payload.ports),
             port_range=payload.port_range or None,
             progress_callback=progress_callback,
+            scan_id=scan_id,
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the dashboard as a failed scan
         store.mark_failed(scan_id, str(exc))

@@ -1,4 +1,23 @@
+# Ders 35 items 6/14: per-plugin enable/disable + configuration, keyed by each plugin's
+# `name` attribute lowercased with spaces -> underscores (see
+# PluginManager._plugin_slug). A plain `true`/`false` is shorthand for {enabled: ...};
+# a mapping lets a plugin carry its own extra settings (e.g. `timeout`) alongside
+# `enabled`.
 plugins:
-  jwt: true
-  api: false
-  wordpress: true
+  dns:
+    enabled: true
+
+  http:
+    enabled: true
+    timeout: 10
+
+  technology:
+    enabled: true
+
+  headers:
+    enabled: true
+
+  example_recon:
+    enabled: true
+
+  server_header_analyzer: true

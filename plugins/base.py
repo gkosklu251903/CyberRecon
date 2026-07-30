@@ -1,7 +1,16 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Dict
+
+from plugins.lifecycle import DISCOVERED
+
+# Ders 35 item 13: capabilities a plugin declares it needs. Purely declarative - nothing
+# in this codebase sandboxes a plugin from actually doing more than it declares - but
+# defaulting every capability to False means a plugin author has to opt in explicitly,
+# and PluginManager.list_plugins()/info() can surface what a plugin *claims* to need
+# before anyone decides to trust it.
+DEFAULT_PERMISSIONS: Dict[str, bool] = {"network": False, "filesystem": False, "subprocess": False}
 
 
 class Plugin(ABC):
@@ -9,11 +18,33 @@ class Plugin(ABC):
 
     name = "Plugin"
     version = "1.0"
+    description = ""
+    author = "CyberRecon"
+    category = "custom"
     enabled = True
+    permissions: Dict[str, bool] = dict(DEFAULT_PERMISSIONS)
+
+    def __init__(self) -> None:
+        # Ders 35 item 9's lifecycle status - PluginManager advances this as the plugin
+        # moves through discovery/validation/registration/execution. Set on the instance
+        # (not the class) so two loaded copies of the same plugin don't share one status.
+        self.status: str = DISCOVERED
 
     @abstractmethod
     def run(self, context: Any) -> Any:
         """Execute the plugin against a scan context."""
+
+    def metadata(self) -> Dict[str, Any]:
+        """Ders 35 item 8's self-describing metadata - what a plugin is, without the
+        caller needing to inspect its class."""
+        return {
+            "name": self.name,
+            "version": self.version,
+            "description": self.description,
+            "author": self.author,
+            "category": self.category,
+            "permissions": dict(self.permissions),
+        }
 
     # Optional lifecycle hooks. All default to no-op, so existing plugins that only
     # implement `run()` (the "after scan" hook, driven by PluginManager.run_plugins)
@@ -36,3 +67,27 @@ class Plugin(ABC):
 
     def on_after_report(self, *args: Any, **kwargs: Any) -> None:
         pass
+
+
+class DNSPlugin(Plugin):
+    """Ders 35 item 3's category base class - plugins that work with DNS-related data."""
+
+    category = "dns"
+
+
+class HTTPPlugin(Plugin):
+    """Category base class for plugins that work with the raw HTTP request/response."""
+
+    category = "http"
+
+
+class TechPlugin(Plugin):
+    """Category base class for plugins that work with detected technology/fingerprint data."""
+
+    category = "technology"
+
+
+class CustomPlugin(Plugin):
+    """Category base class for user-authored plugins with no fixed data category."""
+
+    category = "custom"
