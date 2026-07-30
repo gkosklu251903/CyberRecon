@@ -38,6 +38,8 @@ class PluginLoader:
                 "context.py",
                 "lifecycle.py",
                 "plugin_result.py",
+                "plugin_logger.py",
+                "manifest.py",
             }:
                 continue
             if path.stem in {
@@ -50,6 +52,8 @@ class PluginLoader:
                 "context",
                 "lifecycle",
                 "plugin_result",
+                "plugin_logger",
+                "manifest",
             }:
                 continue
             try:

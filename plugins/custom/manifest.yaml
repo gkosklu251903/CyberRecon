@@ -1,0 +1,14 @@
+# Ders 36 item 20's plugin manifest - declarative, human/tool-readable metadata for
+# ExampleReconPlugin (plugins/custom/example_plugin.py). Cross-checked (non-fatally)
+# against the class's own name/version by PluginManager._validation_errors - the class
+# attributes remain the source of truth, this just catches drift between the two.
+name: example_recon
+version: 1.0.0
+description: Example CyberRecon plugin demonstrating the Plugin SDK
+author: CyberRecon
+sdk_version: "1.0"
+
+permissions:
+  network: false
+  filesystem: false
+  subprocess: false

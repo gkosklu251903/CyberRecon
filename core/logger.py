@@ -17,6 +17,12 @@ def _enabled(level: str) -> bool:
     return _LEVELS[level] >= _current_level
 
 
+def debug(message):
+
+    if _enabled("DEBUG"):
+        console.print(f"[dim][DEBUG][/dim] {message}")
+
+
 def info(message):
 
     if _enabled("INFO"):

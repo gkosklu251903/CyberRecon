@@ -21,6 +21,7 @@ from core.posture.posture_aggregator import PostureAggregator
 from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
 from core.target_loader import load_targets
 from models.target import Target
+from plugins.context import PluginContext
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
@@ -1240,6 +1241,45 @@ def plugins_disable(name: str) -> None:
     else:
         console.print(f"[red]Plugin not found: {name}[/red]")
         raise typer.Exit(code=1)
+
+
+@plugins_app.command("validate")
+def plugins_validate(name: str) -> None:
+    """Ders 36 item 17/18 - run the pre-registration validation pipeline (metadata,
+    BasePlugin compatibility, required methods, SDK version) against one plugin, without
+    needing a full scan to find out it's broken."""
+    show_banner()
+    manager = PluginManager()
+    result = manager.validate_plugin(name)
+    if result["valid"]:
+        console.print(f"[green]{result['name']} is valid[/green]")
+        return
+    console.print(f"[red]{result['name']} is invalid:[/red]")
+    for reason in result["errors"]:
+        console.print(f"  - {reason}")
+    raise typer.Exit(code=1)
+
+
+@plugins_app.command("run")
+def plugins_run(
+    name: str,
+    target: str = typer.Option(..., "--target", help="Target to pass into the plugin's PluginContext."),
+) -> None:
+    """Ders 36 item 17 - run a single plugin standalone against a target, without a full
+    scan. `shared_results`/`headers`/`ports` stay empty (there's no scan behind this), so
+    a plugin that only reads its own analysis logic still works; one that expects real
+    scan data will simply see empty inputs."""
+    show_banner()
+    manager = PluginManager()
+    manager.load_plugins()
+    manager.plugins = [plugin for plugin in manager.plugins if plugin.name.lower() == name.lower()]
+    if not manager.plugins:
+        console.print(f"[red]Plugin not found: {name}[/red]")
+        raise typer.Exit(code=1)
+
+    results = manager.run_plugins(PluginContext(target=target))
+    for result in results:
+        console.print_json(json.dumps(result, ensure_ascii=False))
 
 
 def _make_report_filename(target: str) -> str:

@@ -1,21 +1,32 @@
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from core.logger import error, info, warning
 from plugins.base import Plugin
 from plugins.config import PluginConfig
+from plugins.context import PluginContext
 from plugins.lifecycle import COMPLETED, DISABLED, ENABLED, FAILED, REGISTERED, RUNNING, VALIDATED
 from plugins.loader import PluginLoader
+from plugins.manifest import load_manifest_for
+from plugins.plugin_logger import PluginLogger
 from plugins.plugin_result import PluginResult
 from plugins.registry import PluginRegistry
+
+# The Plugin SDK's own major version this build understands (Ders 36 item 19). Kept as a
+# plain string here rather than importing sdk._version.SDK_VERSION - the plugin *engine*
+# never depends on the developer-facing sdk/ package, only the reverse (sdk/plugin.py
+# subclasses plugins.base.Plugin). A plugin's `sdk_version` only needs to agree on the
+# major version to be considered compatible.
+SUPPORTED_SDK_MAJOR_VERSION = "1"
 
 
 class PluginManager:
     """Manage plugin discovery, validation, registration, execution, and status (Ders 35
-    item 4) - Plugin Directory -> discover() -> validate() -> register() -> Available
-    Plugins."""
+    item 4; Ders 36 item 18 extends validation) - Plugin Directory -> discover() ->
+    validate() -> register() -> Available Plugins."""
 
     def __init__(self, plugin_dir: Path | None = None) -> None:
         self.plugin_dir = plugin_dir or Path(__file__).resolve().parent
@@ -49,16 +60,75 @@ class PluginManager:
         return self.plugins
 
     def _validate(self, plugin: Plugin) -> bool:
-        """Ders 35 item 4's "plugin doğrulama" - a plugin without a real name or a
-        callable run() can't be registered. The loader already guarantees `Plugin`
-        subclass-ness; this is the second, cheap check on top of that."""
+        errors = self._validation_errors(plugin)
+        for reason in errors:
+            warning(f"Plugin validation failed: {plugin.__class__.__name__} - {reason}")
+        return not errors
+
+    def _validation_errors(self, plugin: Plugin) -> List[str]:
+        """Ders 36 item 18's validation pipeline - metadata valid? BasePlugin compatible?
+        required methods present? SDK version compatible? Every check here is cheap and
+        non-destructive (no run() call), so it's safe to run before a plugin is ever
+        registered or executed."""
+        errors: List[str] = []
+
+        if not isinstance(plugin, Plugin):
+            return ["not a plugins.base.Plugin subclass"]
         if not getattr(plugin, "name", None) or plugin.name == Plugin.name:
-            warning(f"Plugin validation failed: {plugin.__class__.__name__} has no distinct name")
-            return False
+            errors.append("has no distinct name")
         if not callable(getattr(plugin, "run", None)):
-            warning(f"Plugin validation failed: {plugin.__class__.__name__} has no run()")
-            return False
-        return True
+            errors.append("has no callable run()")
+
+        try:
+            metadata = plugin.metadata()
+        except Exception as exc:  # pragma: no cover - defensive path
+            errors.append(f"metadata() raised: {exc}")
+        else:
+            if not isinstance(metadata, dict) or not metadata.get("name") or not metadata.get("version"):
+                errors.append("metadata() must return a dict with at least name/version")
+
+        permissions = getattr(plugin, "permissions", {})
+        if not isinstance(permissions, dict) or not all(isinstance(v, bool) for v in permissions.values()):
+            errors.append("permissions must be a dict of booleans")
+
+        sdk_version = getattr(plugin, "sdk_version", None)
+        if sdk_version is not None and not self._sdk_version_compatible(sdk_version):
+            errors.append(
+                f"targets Plugin SDK v{sdk_version}, this build supports "
+                f"v{SUPPORTED_SDK_MAJOR_VERSION}.x"
+            )
+
+        manifest = load_manifest_for(plugin.__class__)
+        if manifest:
+            if manifest.get("name") and manifest["name"] != plugin.name:
+                warning(
+                    f"Plugin {plugin.name}: manifest.yaml name {manifest['name']!r} "
+                    f"does not match the class's name {plugin.name!r}"
+                )
+            if manifest.get("version") and manifest["version"] != plugin.version:
+                warning(
+                    f"Plugin {plugin.name}: manifest.yaml version {manifest['version']!r} "
+                    f"does not match the class's version {plugin.version!r}"
+                )
+
+        return errors
+
+    def _sdk_version_compatible(self, plugin_sdk_version: Any) -> bool:
+        try:
+            return str(plugin_sdk_version).split(".")[0] == SUPPORTED_SDK_MAJOR_VERSION
+        except Exception:  # pragma: no cover - defensive path
+            return True
+
+    def validate_plugin(self, name: str) -> Dict[str, Any]:
+        """Ders 36 item 17's `plugins validate <name>` CLI command - re-discovers plugins
+        fresh (doesn't require load_plugins() to have run first) so a developer can
+        validate a plugin they're actively editing without a full scan."""
+        for plugin_cls in self.loader.discover():
+            plugin = plugin_cls()
+            if plugin.name.lower() == name.lower():
+                errors = self._validation_errors(plugin)
+                return {"name": plugin.name, "valid": not errors, "errors": errors}
+        return {"name": name, "valid": False, "errors": ["no plugin with this name was discovered"]}
 
     def run_plugins(self, context: Any) -> List[Dict[str, Any]]:
         target = getattr(context, "target", "")
@@ -71,9 +141,22 @@ class PluginManager:
                 )
                 continue
 
+            plugin_context = self._scoped_context(context, plugin)
             plugin.status = RUNNING
             try:
-                output = plugin.run(context)
+                plugin.initialize(plugin_context)
+            except Exception as exc:  # pragma: no cover - defensive path
+                plugin.status = FAILED
+                error(f"Plugin Initialize Error: {plugin.name} -> {exc}")
+                results.append(
+                    PluginResult(
+                        plugin=plugin.name, status="error", target=target, output=str(exc), error=str(exc)
+                    ).to_dict()
+                )
+                continue
+
+            try:
+                output = plugin.run(plugin_context)
                 plugin.status = COMPLETED
                 findings, data = self._extract_findings_and_data(output)
                 results.append(
@@ -102,21 +185,53 @@ class PluginManager:
                         output="Plugin skipped after error",
                     ).to_dict()
                 )
+            finally:
+                try:
+                    plugin.cleanup()
+                except Exception as exc:  # pragma: no cover - defensive path
+                    warning(f"Plugin Cleanup Error: {plugin.name} -> {exc}")
+
         if not results:
             results.append(
                 PluginResult(plugin="No plugins", status="skipped", target=target, output="No plugins discovered").to_dict()
             )
         return results
 
+    def _scoped_context(self, context: Any, plugin: Plugin) -> Any:
+        """Ders 36 items 4/10/11 - a plugin's `context.config` is *its own*
+        config/plugins.yaml sub-section (not the whole file), and `context.logger` is a
+        PluginLogger stamped with that plugin's name. Only applies when `context` is an
+        actual PluginContext (dataclass) - the pre-Ders-35 style ad-hoc/duck-typed context
+        objects some tests still pass in are returned unchanged."""
+        if not isinstance(context, PluginContext):
+            return context
+        return dataclasses.replace(
+            context, config=self.get_plugin_config(plugin), logger=PluginLogger(plugin.name)
+        )
+
     def _extract_findings_and_data(self, output: Any) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
-        """A plugin may return a plain value (legacy - treated as informational `output`
-        only) or a dict with `findings`/`data` keys (Ders 35 item 11/17 - findings flow
-        on to Correlation/Risk Engine, see reporting/report_generator.py)."""
-        if isinstance(output, dict):
-            findings = output.get("findings") or []
-            data = output.get("data") or {k: v for k, v in output.items() if k != "findings"}
-            return findings, data
-        return [], {}
+        """A plugin may return a plain value (legacy - informational `output` only), a
+        raw dict with `findings`/`data` keys (Ders 35), or an sdk.result.PluginResult /
+        sdk.finding.Finding-bearing structure (Ders 36) - detected structurally via
+        `.to_dict()` rather than importing anything from sdk/, so the plugin engine never
+        needs to know the SDK exists."""
+        if hasattr(output, "to_dict") and callable(getattr(output, "to_dict", None)):
+            output = output.to_dict()
+        if not isinstance(output, dict):
+            return [], {}
+
+        raw_findings = output.get("findings") or []
+        findings = [
+            finding.to_dict() if hasattr(finding, "to_dict") and callable(getattr(finding, "to_dict", None)) else finding
+            for finding in raw_findings
+        ]
+        data = dict(output.get("data") or {})
+        if not data:
+            data = {k: v for k, v in output.items() if k not in ("findings", "errors", "status", "metadata")}
+        plugin_errors = output.get("errors")
+        if plugin_errors:
+            data.setdefault("plugin_errors", plugin_errors)
+        return findings, data
 
     def run_hook(self, hook_name: str, *args: Any, **kwargs: Any) -> None:
         """Call an optional lifecycle hook (e.g. "on_before_analyzer") on every enabled

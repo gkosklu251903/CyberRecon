@@ -30,9 +30,19 @@ class Plugin(ABC):
         # (not the class) so two loaded copies of the same plugin don't share one status.
         self.status: str = DISCOVERED
 
+    def initialize(self, context: Any) -> None:
+        """Ders 36 item 3's lifecycle: called once before run(). No-op by default -
+        override to validate config or set up state. Raising here marks the plugin
+        FAILED without run() ever being called (see plugins/manager.py.run_plugins)."""
+
     @abstractmethod
     def run(self, context: Any) -> Any:
         """Execute the plugin against a scan context."""
+
+    def cleanup(self) -> None:
+        """Ders 36 item 3's lifecycle: called once after run(), whether it succeeded or
+        raised. No-op by default - override to release resources. A cleanup() failure is
+        logged but never overturns an otherwise-successful run() result."""
 
     def metadata(self) -> Dict[str, Any]:
         """Ders 35 item 8's self-describing metadata - what a plugin is, without the
