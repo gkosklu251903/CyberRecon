@@ -1,0 +1,50 @@
+# CTF Progress & Evidence Intelligence (Ders 41).
+#
+# Ties together everything Ders 26-40 already computed (attack surface, vulnerabilities,
+# secrets) into one Evidence timeline/graph plus a CTF Progress dashboard - no new
+# scanning happens here except flag-pattern detection (item 6), which reuses the exact
+# same HTML/JavaScript/header evidence core/secrets/ already collects.
+
+enabled: true
+
+progress:
+  enabled: true
+  # Item 11's rule: a stage that never runs at all (module disabled) is NOT_STARTED; one
+  # that ran but hasn't produced evidence yet is IN_PROGRESS; one with evidence is
+  # COMPLETED. `requires_manual_evidence` stages (nothing scans for these automatically)
+  # stay NOT_STARTED instead of IN_PROGRESS until real evidence exists.
+  requires_manual_evidence: [privilege_escalation, flag_evidence]
+
+evidence:
+  fingerprinting: true
+  deduplication: true
+  # Item 23's fingerprint fields - Asset + Type + Value(location) + a stable hash.
+  fingerprint_algorithm: sha256
+
+flags:
+  enabled: true
+  patterns:
+    - "FLAG\\{[^}]{1,200}\\}"
+    - "CTF\\{[^}]{1,200}\\}"
+    - "HTB\\{[^}]{1,200}\\}"
+    - "flag\\{[^}]{1,200}\\}"
+  # A loose `flag=value`/`flag: value` assignment (no braces) is still worth flagging, but
+  # far less certain than a bracketed pattern above.
+  loose_pattern: "(?i)\\bflag\\b\\s*[:=]\\s*[\"']?([A-Za-z0-9_\\-{}]{4,200})[\"']?"
+  masking:
+    enabled: true
+    visible_prefix: 4
+    visible_suffix: 4
+  confidence:
+    bracketed_pattern: 0.95
+    loose_pattern: 0.55
+    confidence_bands:
+      - {min: 0.75, label: "HIGH"}
+      - {min: 0.45, label: "MEDIUM"}
+      - {min: 0.0, label: "LOW"}
+  detection:
+    max_js_files: 15
+
+session:
+  persistence: true
+  directory: data/ctf/sessions

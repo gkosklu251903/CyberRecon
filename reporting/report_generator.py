@@ -3,8 +3,14 @@ from typing import Any, Dict, List, Optional
 from core.attack_surface.surface_engine import AttackSurfaceEngine
 from core.correlation.correlation_engine import AssetFindingCorrelationEngine
 from core.correlation.correlation_graph import CorrelationGraphBuilder
+from core.ctf.ctf_engine import summarize_evidence, summarize_risk
+from core.ctf.evidence_chain import EvidenceChain
+from core.ctf.evidence_manager import EvidenceManager
+from core.ctf.progress_engine import ProgressEngine
+from core.ctf.timeline import Timeline
 from core.posture.posture_analyzer import DEFAULT_SEVERITY_WEIGHT
 from core.posture.posture_engine import SecurityPostureEngine
+from core.secrets.secret_engine import SecretIntelligenceEngine
 from core.vulnerability.vulnerability_engine import VulnerabilityEngine
 from models.attack_surface import EXPOSURE_EXTERNAL
 from models.finding_lifecycle import FindingLifecycle
@@ -99,6 +105,45 @@ def build_report(
         "high": vulnerability_summary["high"],
     }
 
+    # Ders 40: Credential & Secret Intelligence - core/pipeline.py's "secret_intelligence"
+    # stage already detected/classified/masked/fingerprinted/deduplicated candidates
+    # during the scan itself (it needs the raw HTML/JS/header evidence, which only exists
+    # then); this only adds the risk correlation step, combining each secret's own
+    # Severity + Confidence with this same asset's Exposure/Criticality (Ders 38).
+    secret_engine = SecretIntelligenceEngine()
+    secret_intelligence = secret_engine.correlate_risk(
+        scan_result.get("secret_intelligence", {}), attack_surface
+    )
+    secret_summary = secret_intelligence.get("summary", {})
+    posture_secrets = {
+        "total_candidates": secret_summary.get("total_candidates", 0),
+        "high_confidence": secret_summary.get("high_confidence", 0),
+        "critical": sum(
+            1 for secret in secret_intelligence.get("secrets", []) if secret.get("severity") == "CRITICAL"
+        ),
+    }
+
+    # Ders 41: CTF Progress & Evidence Intelligence - reshapes everything Ders 38
+    # (assets)/39 (CVE matches)/40 (secrets) and this scan's own flag_detection stage
+    # already found into one Evidence timeline/chain and a 9-stage CTF Progress
+    # dashboard. No session is created/persisted here (that's the `ctf` CLI command's
+    # job, item 24/25) - a plain `scan`/`report` run only computes this section fresh.
+    vulnerability_match_dicts = [match.to_dict() for match in vulnerability_matches]
+    flag_candidates = scan_result.get("flag_detection", {}).get("flags", [])
+    ctf_evidence = EvidenceManager().build(
+        target=scan_result.get("target", ""),
+        attack_surface=attack_surface,
+        secret_intelligence=secret_intelligence,
+        vulnerability_matches=vulnerability_match_dicts,
+        flag_candidates=flag_candidates,
+    )
+    ctf_progress = ProgressEngine().evaluate(ctf_evidence)
+    ctf_findings = (
+        [{"finding_type": "SECRET", **secret} for secret in secret_intelligence.get("secrets", [])]
+        + [{"finding_type": "VULNERABILITY", **match} for match in vulnerability_match_dicts]
+        + [{"finding_type": "FLAG", **flag} for flag in flag_candidates]
+    )
+
     # Ders 34: Security Posture Engine - combines Ders 31's risk, Ders 33's correlation
     # (computed just above) and Ders 32's history/trend into one overall score/grade,
     # rather than a fourth independent scoring pass.
@@ -116,6 +161,7 @@ def build_report(
         recommendations=decision_engine_report.get("recommendations", []),
         attack_surface=posture_attack_surface,
         vulnerabilities=posture_vulnerabilities,
+        secrets=posture_secrets,
     )
 
     return {
@@ -195,6 +241,16 @@ def build_report(
             "summary": vulnerability_summary,
             "matches": [match.to_dict() for match in vulnerability_matches],
             "by_asset": vulnerability_engine.by_asset(vulnerability_matches),
+        },
+        "secret_intelligence": secret_intelligence,
+        "ctf": {
+            "progress": ctf_progress,
+            "evidence": [item.to_dict() for item in ctf_evidence],
+            "evidence_summary": summarize_evidence(ctf_evidence),
+            "chain": [link.to_dict() for link in EvidenceChain().build(ctf_evidence)],
+            "timeline": Timeline().build(ctf_evidence),
+            "flag_candidates": flag_candidates,
+            "risk_summary": summarize_risk(ctf_findings),
         },
         "threat_intelligence": scan_result.get("threat_intel", {}),
         "passive_recon": scan_result.get("passive_recon", {}),

@@ -1,20 +1,23 @@
 from typing import Any, Callable, Dict, Optional
 
+import core.logger as core_logger
 from analyzers.headers_analyzer import HeadersAnalyzer
 from analyzers.tech_detector import TechDetector
 from core.analyzer_manager import AnalyzerManager
 from core.attack_surface_graph import AttackSurfaceGraph
 from core.config_loader import AppConfig, load_config
 from core.context import build_context
+from core.ctf.flag_classifier import FlagClassifier
+from core.ctf.flag_detector import FlagDetector
 from core.decision_engine import RuleBasedDecisionEngine
 from core.event_bus import EventBus
 from core.graph_engine import GraphEngine
-import core.logger as core_logger
 from core.logger import warning as log_warning
 from core.passive_recon.pipeline import PassiveReconPipeline
 from core.passive_recon.scope_manager import ScopeConfig
 from core.pipeline import build_pipeline
 from core.relationship_engine import RelationshipEngine
+from core.secrets.secret_engine import SecretIntelligenceEngine
 from core.threat_intel_engine import ThreatIntelEngine
 from decision_engine.engine import DecisionEngine
 from events.scan_events import AFTER_ANALYZER, AFTER_SCAN, BEFORE_ANALYZER, BEFORE_SCAN, SECRET_FOUND
@@ -57,6 +60,9 @@ class Scanner:
         self.port_scanner = PortScanner(threads=self.config.scanner.threads)
         self.web_analysis_engine = WebAnalysisEngine(self.client, threads=self.config.scanner.threads)
         self.secret_discovery_engine = SecretDiscoveryEngine(self.client, threads=self.config.scanner.threads)
+        self.secret_intelligence_engine = SecretIntelligenceEngine()
+        self.flag_detector_engine = FlagDetector()
+        self.flag_classifier_engine = FlagClassifier()
         self.api_analysis_engine = ApiAnalysisEngine(self.client, threads=self.config.scanner.threads)
         self.tech_fingerprint_engine = TechFingerprintEngine(self.client, threads=self.config.scanner.threads)
         self.auth_session_engine = AuthSessionEngine(self.client, threads=self.config.scanner.threads)

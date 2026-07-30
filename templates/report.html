@@ -160,6 +160,49 @@
   </div>
 
   <div class="section">
+    <h2>CTF Progress</h2>
+    <p>Progress: <strong>{{ report.ctf.progress.percent | default(0) }}%</strong>
+      ({{ report.ctf.progress.completed | default(0) }}/{{ report.ctf.progress.total | default(0) }} stages completed)</p>
+    {% if report.ctf.progress.stages %}
+      <table>
+        <tr><th>Stage</th><th>Status</th></tr>
+        {% for stage, status in report.ctf.progress.stages.items() %}
+          <tr><td>{{ stage | replace("_", " ") | title }}</td><td>{{ status }}</td></tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+    <h3>Evidence Summary</h3>
+    <table>
+      <tr><th>Total Evidence</th><td>{{ report.ctf.evidence | default([]) | length }}</td></tr>
+      {% for key, count in (report.ctf.evidence_summary or {}).items() %}
+        <tr><th>{{ key | replace("_", " ") | title }}</th><td>{{ count }}</td></tr>
+      {% endfor %}
+    </table>
+    <h3>Flag Candidates</h3>
+    {% if report.ctf.flag_candidates %}
+      <table>
+        <tr><th>Location</th><th>Confidence</th><th>Masked Value</th></tr>
+        {% for flag in report.ctf.flag_candidates %}
+          <tr><td>{{ flag.location }}</td><td>{{ flag.confidence_label }}</td><td class="code">{{ flag.masked_value }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No flag candidates found.</p>
+    {% endif %}
+    <h3>Risk Summary</h3>
+    <table>
+      <tr>
+        {% for level in ["Critical", "High", "Medium", "Low"] %}<th>{{ level }}</th>{% endfor %}
+      </tr>
+      <tr>
+        {% for level in ["Critical", "High", "Medium", "Low"] %}
+          <td>{{ (report.ctf.risk_summary or {}).get(level, 0) }}</td>
+        {% endfor %}
+      </tr>
+    </table>
+  </div>
+
+  <div class="section">
     <h2>Historical Analysis</h2>
     {% if report.historical_analysis.available %}
       <p>{{ report.historical_analysis.summary_sentence }}</p>

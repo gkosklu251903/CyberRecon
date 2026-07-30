@@ -45,6 +45,7 @@ class SecurityPostureEngine:
         recommendations: Optional[List[Dict[str, Any]]] = None,
         attack_surface: Optional[Dict[str, Any]] = None,
         vulnerabilities: Optional[Dict[str, Any]] = None,
+        secrets: Optional[Dict[str, Any]] = None,
     ) -> SecurityPosture:
         lifecycle_by_title = {lifecycle.title: lifecycle for lifecycle in (lifecycles or [])}
 
@@ -94,6 +95,7 @@ class SecurityPostureEngine:
             priority_recommendations=priority_recommendations,
             attack_surface=attack_surface or {},
             vulnerabilities=vulnerabilities or {},
+            secrets=secrets or {},
         )
 
     def _attack_surface_size(self, port_report: Dict[str, Any], api_report: Dict[str, Any]) -> int:

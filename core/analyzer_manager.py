@@ -68,7 +68,9 @@ class AnalyzerManager:
             context.timeline.append({"stage": step.name, "status": status, "duration": duration})
             event_bus.publish(AFTER_ANALYZER, {"stage": step.name, "status": status, "duration": duration})
 
-            if step.name == "secret_discovery" and _has_secret_findings(context.reports[step.name]):
+            if step.name in ("secret_discovery", "secret_intelligence") and _has_secret_findings(
+                context.reports[step.name]
+            ):
                 event_bus.publish(SECRET_FOUND, {"stage": step.name, "report": context.reports[step.name]})
 
         return context

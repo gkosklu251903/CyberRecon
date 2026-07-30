@@ -13,6 +13,7 @@ modules:
   content: true
   web_analysis: true
   secret_discovery: true
+  secret_intelligence: true
   api_discovery: true
   tech_fingerprint: true
   auth_session: true

@@ -48,6 +48,8 @@ class ScanResult:
     graph_report: Dict[str, Any] = field(default_factory=dict)
     threat_intel_report: Dict[str, Any] = field(default_factory=dict)
     passive_recon_report: Dict[str, Any] = field(default_factory=dict)
+    secret_intelligence_report: Dict[str, Any] = field(default_factory=dict)
+    flag_detection_report: Dict[str, Any] = field(default_factory=dict)
     performance_metrics: Dict[str, float] = field(default_factory=dict)
     scan_timeline: List[Dict[str, Any]] = field(default_factory=list)
     errors: Dict[str, str] = field(default_factory=dict)
@@ -87,6 +89,8 @@ class ScanResult:
             graph_report=reports.get("graph", {}),
             threat_intel_report=reports.get("threat_intel", {}),
             passive_recon_report=reports.get("passive_recon", {}),
+            secret_intelligence_report=reports.get("secret_intelligence", {}),
+            flag_detection_report=reports.get("flag_detection", {}),
             performance_metrics=dict(context.metrics),
             scan_timeline=list(context.timeline),
             errors=dict(context.errors),
@@ -119,6 +123,8 @@ class ScanResult:
             "graph": self.graph_report,
             "threat_intel": self.threat_intel_report,
             "passive_recon": self.passive_recon_report,
+            "secret_intelligence": self.secret_intelligence_report,
+            "flag_detection": self.flag_detection_report,
             "performance_metrics": self.performance_metrics,
             "scan_timeline": self.scan_timeline,
             "errors": self.errors,

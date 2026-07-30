@@ -66,6 +66,8 @@ class Report:
     correlations: List[Dict[str, Any]] = field(default_factory=list)
     attack_surface: Dict[str, Any] = field(default_factory=dict)
     vulnerabilities: Dict[str, Any] = field(default_factory=dict)
+    secrets: Dict[str, Any] = field(default_factory=dict)
+    ctf: Dict[str, Any] = field(default_factory=dict)
     historical_analysis: Dict[str, Any] = field(default_factory=dict)
     mitre_mapping: Dict[str, Any] = field(default_factory=dict)
     owasp_mapping: Dict[str, Any] = field(default_factory=dict)
@@ -89,6 +91,8 @@ class Report:
             "correlations": self.correlations,
             "attack_surface": self.attack_surface,
             "vulnerabilities": self.vulnerabilities,
+            "secrets": self.secrets,
+            "ctf": self.ctf,
             "historical_analysis": self.historical_analysis,
             "mitre_mapping": self.mitre_mapping,
             "owasp_mapping": self.owasp_mapping,
@@ -136,6 +140,23 @@ class Report:
             "matches": raw_vulnerability_intelligence.get("matches", []),
             "by_asset": raw_vulnerability_intelligence.get("by_asset", {}),
         }
+        raw_secret_intelligence = report.get("secret_intelligence", {}) or {}
+        secret_intelligence = {
+            "summary": raw_secret_intelligence.get("summary", {}),
+            "secrets": raw_secret_intelligence.get("secrets", []),
+            "credentials": raw_secret_intelligence.get("credentials", []),
+            "duplicate_count": raw_secret_intelligence.get("duplicate_count", 0),
+        }
+        raw_ctf = report.get("ctf", {}) or {}
+        ctf = {
+            "progress": raw_ctf.get("progress", {}),
+            "evidence": raw_ctf.get("evidence", []),
+            "evidence_summary": raw_ctf.get("evidence_summary", {}),
+            "chain": raw_ctf.get("chain", []),
+            "timeline": raw_ctf.get("timeline", []),
+            "flag_candidates": raw_ctf.get("flag_candidates", []),
+            "risk_summary": raw_ctf.get("risk_summary", {}),
+        }
 
         metadata = ReportMetadata(
             report_id=f"R-{datetime.now(timezone.utc):%Y}-{uuid.uuid4().hex[:6].upper()}",
@@ -173,6 +194,15 @@ class Report:
             # Potential Matches + severity counts, the flattened CVE match list (item 23's
             # JSON shape), and the same matches grouped per asset (item 22).
             vulnerabilities=vulnerability_intelligence,
+            # Ders 40 item 25/26 - "Secret Intelligence" report section: overall
+            # Potential Candidates + confidence-tier counts, the masked Secret list
+            # (item 26/27's JSON shape - never a raw value), and any Credential Pairs
+            # (item 23) found alongside them.
+            secrets=secret_intelligence,
+            # Ders 41 items 31/32 - "CTF Progress" report section: the 9-stage
+            # completion dashboard, the full Evidence timeline/chain, and a Risk Summary
+            # over everything Ders 39/40/this ders' flag detector already found.
+            ctf=ctf,
             historical_analysis=_build_historical_analysis(historical),
             mitre_mapping={
                 "tactic_summary": decision_engine.get("mitre_tactic_summary", {}),

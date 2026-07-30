@@ -2,14 +2,16 @@ import json
 import re
 import urllib.parse
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 import typer
+from rich.panel import Panel
 from rich.table import Table
 
 from core.attack_surface.surface_engine import AttackSurfaceEngine
 from core.banner import show_banner
 from core.config_loader import AppConfig, available_profiles, load_config
+from core.ctf.ctf_engine import CTFEngine
 from core.history.history_manager import HistoryManager
 from core.logger import console, set_level
 from core.logger import warning as log_warning
@@ -20,10 +22,12 @@ from core.orchestrator.scan_orchestrator import ScanOrchestrator
 from core.orchestrator.worker import Worker
 from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
 from core.posture.posture_aggregator import PostureAggregator
+from core.secrets.secret_engine import SecretIntelligenceEngine
 from core.target_loader import load_targets
 from core.vulnerability.severity_analyzer import load_vulnerability_config
 from core.vulnerability.vulnerability_cache import VulnerabilityCache, build_source
 from core.vulnerability.vulnerability_engine import VulnerabilityEngine
+from models.evidence import EVIDENCE_TYPES
 from models.target import Target
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
@@ -166,6 +170,12 @@ def scan(
         help="Enable/disable the secret discovery module (sensitive files, backups, git "
         "exposure, directory listing, secret scanning; default: from config/profile).",
     ),
+    secret_intelligence_scan: Optional[bool] = typer.Option(
+        None,
+        "--secret-intelligence/--no-secret-intelligence",
+        help="Enable/disable Credential & Secret Intelligence (masked/fingerprinted "
+        "secret detection with confidence scoring; default: from config/profile).",
+    ),
     api_discovery_scan: Optional[bool] = typer.Option(
         None,
         "--api-discovery/--no-api-discovery",
@@ -260,6 +270,7 @@ def scan(
     _set("modules", "content", content_scan)
     _set("modules", "web_analysis", web_analysis_scan)
     _set("modules", "secret_discovery", secret_discovery_scan)
+    _set("modules", "secret_intelligence", secret_intelligence_scan)
     _set("modules", "api_discovery", api_discovery_scan)
     _set("modules", "tech_fingerprint", tech_fingerprint_scan)
     _set("modules", "auth_session", auth_session_scan)
@@ -1580,6 +1591,325 @@ def _update_vulnerability_cache() -> None:
             cache.put(product, vulnerabilities)
         console.print(f"  {product}: {len(vulnerabilities)} record(s)")
     console.print("[green]CVE cache updated.[/green]")
+
+
+@app.command("secrets")
+def secrets_command(
+    target: str,
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+) -> None:
+    """Ders 40's Credential & Secret Intelligence - runs a scan and reports every
+    potential secret CyberRecon's own secret_intelligence pipeline stage detected in the
+    HTML/JavaScript/headers it fetched. Every value is masked (item 13) before it ever
+    reaches this command, this process's logs, or the report - nothing here can print a
+    raw credential."""
+    show_banner()
+
+    config = load_config()
+    set_level(config.logging.level)
+
+    orchestrator = ScanOrchestrator()
+    scan_id, jobs, rejected = orchestrator.prepare([target])
+    if not jobs:
+        reason = rejected[0]["reason"] if rejected else "invalid target"
+        console.print(f"[red]Cannot assess {target!r}: {reason}[/red]")
+        raise typer.Exit(code=1)
+    job_target = jobs[0].target
+
+    result = Scanner(config).scan(
+        job_target.url,
+        ports=_parse_ports(ports) if ports else None,
+        port_range=port_range or None,
+        scan_id=scan_id,
+    )
+
+    attack_surface = AttackSurfaceEngine().build(target=job_target.host, graph=result.get("graph", {}))
+    secret_intelligence = SecretIntelligenceEngine().correlate_risk(
+        result.get("secret_intelligence", {}), attack_surface
+    )
+    secrets = secret_intelligence.get("secrets", [])
+
+    console.print(f"\n[bold]Target:[/bold] {job_target.host}\n")
+
+    if not secrets:
+        console.print("[green]No potential secrets found in the collected evidence.[/green]")
+        return
+
+    severity_style = {"CRITICAL": "red", "HIGH": "red", "MEDIUM": "yellow", "LOW": "dim"}
+    table = Table(title="Potential Secrets")
+    table.add_column("Confidence")
+    table.add_column("Type")
+    table.add_column("Severity")
+    table.add_column("Source")
+    table.add_column("Location")
+    for secret in sorted(secrets, key=lambda entry: entry["risk_score"], reverse=True):
+        style = severity_style.get(secret["severity"], "white")
+        table.add_row(
+            secret["confidence_label"],
+            secret["type"],
+            f"[{style}]{secret['severity']}[/{style}]",
+            secret["source"],
+            secret["location"],
+        )
+    console.print(table)
+    console.print(f"\n[bold]Total: {len(secrets)}[/bold]")
+
+    credentials = secret_intelligence.get("credentials", [])
+    if credentials:
+        console.print(f"[yellow]Credential Pairs found: {len(credentials)}[/yellow] (username + secret together)")
+
+    duplicate_count = secret_intelligence.get("duplicate_count", 0)
+    if duplicate_count:
+        console.print(f"[dim]{duplicate_count} duplicate occurrence(s) folded into the candidates above.[/dim]")
+
+
+ctf_app = typer.Typer(help="CTF Progress & Evidence Intelligence (Ders 41).")
+app.add_typer(ctf_app, name="ctf")
+
+STAGE_ICON = {"COMPLETED": "[green]✓[/green]", "IN_PROGRESS": "[yellow]…[/yellow]", "NOT_STARTED": "[dim]○[/dim]"}
+
+
+def _progress_bar(percent: int, width: int = 20) -> str:
+    filled = round(width * percent / 100)
+    return "█" * filled + "░" * (width - filled)
+
+
+def _latest_session(engine: CTFEngine):
+    session_ids = engine.session_manager.list_sessions()
+    sessions = [session for session in (engine.session_manager.load(sid) for sid in session_ids) if session]
+    return max(sessions, key=lambda session: session.updated_at, default=None)
+
+
+def _resolve_session(engine: CTFEngine, session_id: Optional[str]):
+    if session_id:
+        session = engine.session_manager.load(session_id)
+        if session is None:
+            console.print(f"[red]No CTF session found with id {session_id!r}.[/red]")
+            raise typer.Exit(code=1)
+        return session
+    session = _latest_session(engine)
+    if session is None:
+        console.print("[red]No CTF sessions found. Run 'ctf scan <target>' first.[/red]")
+        raise typer.Exit(code=1)
+    return session
+
+
+def _print_ctf_dashboard(engine: CTFEngine, session) -> None:
+    """Ders 41 item 26's CTF Dashboard."""
+    console.print(Panel(f"Target: {session.target}\nSession: {session.id}", title="CyberRecon CTF Session"))
+
+    progress = session.progress or {}
+    percent = progress.get("percent", 0)
+    console.print(f"\nProgress: {_progress_bar(percent)} {percent}%\n")
+
+    stages = progress.get("stages", {})
+    completed_lines = [
+        f"{STAGE_ICON.get(status, '?')} {stage.replace('_', ' ').title()}"
+        for stage, status in stages.items()
+        if status == "COMPLETED"
+    ]
+    remaining_lines = [
+        f"{STAGE_ICON.get(status, '?')} {stage.replace('_', ' ').title()}"
+        for stage, status in stages.items()
+        if status != "COMPLETED"
+    ]
+    if completed_lines:
+        console.print("[bold]Completed:[/bold]")
+        for line in completed_lines:
+            console.print(f"  {line}")
+    if remaining_lines:
+        console.print("\n[bold]Remaining:[/bold]")
+        for line in remaining_lines:
+            console.print(f"  {line}")
+
+    summary = engine.evidence_summary(session)
+    console.print("\n[bold]Evidence Summary[/bold]")
+    for label, key in (
+        ("Ports", "ports"),
+        ("Services", "services"),
+        ("Technologies", "technologies"),
+        ("Endpoints", "endpoints"),
+        ("Secrets", "secrets"),
+        ("Vulnerabilities", "vulnerabilities"),
+        ("Flag Candidates", "flag_candidates"),
+    ):
+        console.print(f"  {label}: {summary.get(key, 0)}")
+
+    risk = engine.risk_summary(session)
+    console.print("\n[bold]Risk Summary[/bold]")
+    for level in ("Critical", "High", "Medium", "Low"):
+        console.print(f"  {level}: {risk.get(level, 0)}")
+
+
+def _build_ctf_inputs(job_target, result: Dict[str, Any]):
+    attack_surface = AttackSurfaceEngine().build(target=job_target.host, graph=result.get("graph", {}))
+    secret_intelligence = SecretIntelligenceEngine().correlate_risk(
+        result.get("secret_intelligence", {}), attack_surface
+    )
+    vulnerability_matches = VulnerabilityEngine().correlate_from_scan(attack_surface, result)
+    flag_candidates = result.get("flag_detection", {}).get("flags", [])
+    return attack_surface, secret_intelligence, [match.to_dict() for match in vulnerability_matches], flag_candidates
+
+
+def _run_ctf_scan(target: str, ports: str, port_range: str, session_id: Optional[str]) -> None:
+    show_banner()
+    config = load_config()
+    set_level(config.logging.level)
+
+    orchestrator = ScanOrchestrator()
+    scan_id, jobs, rejected = orchestrator.prepare([target])
+    if not jobs:
+        reason = rejected[0]["reason"] if rejected else "invalid target"
+        console.print(f"[red]Cannot assess {target!r}: {reason}[/red]")
+        raise typer.Exit(code=1)
+    job_target = jobs[0].target
+
+    result = Scanner(config).scan(
+        job_target.url,
+        ports=_parse_ports(ports) if ports else None,
+        port_range=port_range or None,
+        scan_id=scan_id,
+    )
+
+    attack_surface, secret_intelligence, vulnerability_matches, flag_candidates = _build_ctf_inputs(
+        job_target, result
+    )
+
+    engine = CTFEngine()
+    session = engine.build_session(
+        target=job_target.host,
+        attack_surface=attack_surface,
+        secret_intelligence=secret_intelligence,
+        vulnerability_matches=vulnerability_matches,
+        flag_candidates=flag_candidates,
+        session_id=session_id,
+        target_url=job_target.url,
+    )
+    _print_ctf_dashboard(engine, session)
+    console.print(f"\n[dim]Session saved: {session.id}[/dim]")
+
+
+@ctf_app.command("scan")
+def ctf_scan(
+    target: str,
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+) -> None:
+    """Ders 41 - scans a target, builds/updates its CTF session, and prints the CTF
+    Dashboard (item 26). A fresh session is created unless one already exists for this
+    target - use 'ctf resume <id>' to continue an existing session explicitly."""
+    _run_ctf_scan(target, ports, port_range, session_id=None)
+
+
+@ctf_app.command("resume")
+def ctf_resume(
+    session_id: str,
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+) -> None:
+    """Ders 41 item 25 - rescans a session's target and merges the fresh evidence into
+    the existing session rather than starting over (item 25's "yesterday 66%, today
+    continue")."""
+    engine = CTFEngine()
+    session = engine.session_manager.load(session_id)
+    if session is None:
+        console.print(f"[red]No CTF session found with id {session_id!r}.[/red]")
+        raise typer.Exit(code=1)
+    _run_ctf_scan(session.target_url or session.target, ports, port_range, session_id=session_id)
+
+
+@ctf_app.command("chain")
+def ctf_chain(
+    session_id: Optional[str] = typer.Argument(None, help="Session id (defaults to the most recently updated one)."),
+) -> None:
+    """Ders 41 item 29's Evidence Chain - "this evidence led to that one"."""
+    show_banner()
+    engine = CTFEngine()
+    session = _resolve_session(engine, session_id)
+
+    links = engine.chain_for(session)
+    if not links:
+        console.print("[green]No evidence chain yet - not enough related evidence recorded.[/green]")
+        return
+
+    evidence_by_id = {item.id: item for item in session.evidence}
+    console.print(f"\n[bold]Evidence Chain[/bold] ({session.id})\n")
+    printed = set()
+    for link in links:
+        source = evidence_by_id.get(link.source)
+        if source and link.source not in printed:
+            console.print(f"{source.id} {source.type} {source.description}")
+            printed.add(link.source)
+        console.print("   ↓")
+        target_item = evidence_by_id.get(link.target)
+        if target_item:
+            console.print(f"{target_item.id} {target_item.type} {target_item.description}")
+            printed.add(link.target)
+
+
+@ctf_app.command("flags")
+def ctf_flags(
+    session_id: Optional[str] = typer.Argument(None, help="Session id (defaults to the most recently updated one)."),
+) -> None:
+    """Ders 41 item 30's Flag Candidates - masked values only, never the flag itself."""
+    show_banner()
+    engine = CTFEngine()
+    session = _resolve_session(engine, session_id)
+
+    flag_evidence = [item for item in session.evidence if item.type == "FLAG"]
+    if not flag_evidence:
+        console.print("[green]No flag candidates found yet.[/green]")
+        return
+
+    table = Table(title="Flag Candidates")
+    table.add_column("ID")
+    table.add_column("Location")
+    table.add_column("Confidence")
+    table.add_column("Status")
+    for item in flag_evidence:
+        table.add_row(item.id, item.location, f"{item.confidence:.2f}", item.status)
+    console.print(table)
+
+
+evidence_app = typer.Typer(help="Manage CTF session evidence manually (item 19).")
+ctf_app.add_typer(evidence_app, name="evidence")
+
+
+@evidence_app.command("add")
+def ctf_evidence_add(
+    description: str = typer.Option(..., "--description", help="What was found."),
+    type: str = typer.Option(
+        ..., "--type", help=f"Evidence type: one of {', '.join(EVIDENCE_TYPES)}."
+    ),
+    session_id: Optional[str] = typer.Option(
+        None, "--session", help="Session id (defaults to the most recently updated one)."
+    ),
+    location: str = typer.Option("manual", "--location", help="Where this was found."),
+    confidence: float = typer.Option(1.0, "--confidence", help="0.0-1.0 confidence in this evidence."),
+    tags: list[str] = typer.Option([], "--tag", help="Tag this evidence (repeatable), e.g. --tag high-risk."),
+    note: Optional[str] = typer.Option(None, "--note", help="Optional free-text note (item 20)."),
+) -> None:
+    """Ders 41 item 19 - lets a user add their own Evidence (e.g. a privilege-escalation
+    lead) so CyberRecon doubles as a real CTF notebook, not just an automated scanner."""
+    show_banner()
+    evidence_type = type.strip().upper()
+    if evidence_type not in EVIDENCE_TYPES:
+        console.print(f"[red]Unknown evidence type {type!r}. Use one of: {', '.join(EVIDENCE_TYPES)}[/red]")
+        raise typer.Exit(code=1)
+
+    engine = CTFEngine()
+    session = _resolve_session(engine, session_id)
+    item = engine.add_manual_evidence(
+        session,
+        evidence_type=evidence_type,
+        description=description,
+        location=location,
+        confidence=confidence,
+        tags=tags,
+        notes=[note] if note else None,
+    )
+    console.print(f"[green]Added {item.id} ({item.type}) to session {session.id}.[/green]")
 
 
 @app.command()

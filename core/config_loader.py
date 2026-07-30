@@ -45,6 +45,7 @@ class ModulesSettings:
     content: bool = True
     web_analysis: bool = True
     secret_discovery: bool = True
+    secret_intelligence: bool = True
     api_discovery: bool = True
     tech_fingerprint: bool = True
     auth_session: bool = True
@@ -255,6 +256,9 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         web_analysis=_coerce(modules_raw, "web_analysis", bool, True, warnings, "modules.web_analysis"),
         secret_discovery=_coerce(
             modules_raw, "secret_discovery", bool, True, warnings, "modules.secret_discovery"
+        ),
+        secret_intelligence=_coerce(
+            modules_raw, "secret_intelligence", bool, True, warnings, "modules.secret_intelligence"
         ),
         api_discovery=_coerce(modules_raw, "api_discovery", bool, True, warnings, "modules.api_discovery"),
         tech_fingerprint=_coerce(

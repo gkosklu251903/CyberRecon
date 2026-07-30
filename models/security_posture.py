@@ -26,6 +26,7 @@ class SecurityPosture:
     priority_recommendations: List[str] = field(default_factory=list)
     attack_surface: Dict[str, Any] = field(default_factory=dict)
     vulnerabilities: Dict[str, Any] = field(default_factory=dict)
+    secrets: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -44,4 +45,5 @@ class SecurityPosture:
             "priority_recommendations": list(self.priority_recommendations),
             "attack_surface": dict(self.attack_surface),
             "vulnerabilities": dict(self.vulnerabilities),
+            "secrets": dict(self.secrets),
         }

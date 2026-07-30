@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
+from urllib.parse import urljoin, urlparse
 
 from core.config_loader import AppConfig
 from core.passive_recon.pipeline import EMPTY_PASSIVE_RECON_REPORT
+from core.secrets.secret_engine import EMPTY_SECRET_INTELLIGENCE_REPORT
 from models.scan_context import ScanContext
 from models.scan_result import EMPTY_PORT_REPORT
 from models.threat_intel import EMPTY_THREAT_INTEL_REPORT
@@ -13,6 +15,36 @@ from scanners.auth_session_analysis import EMPTY_AUTH_SESSION_REPORT
 from scanners.secret_discovery import EMPTY_SECRET_DISCOVERY_REPORT
 from scanners.tech_fingerprint import EMPTY_TECH_FINGERPRINT_REPORT
 from scanners.web_analysis import EMPTY_WEB_ANALYSIS_REPORT
+
+
+def _collect_secret_evidence(ctx: ScanContext, client: Any, max_js_files: int) -> Dict[str, Any]:
+    """Ders 40's Evidence collection (item 1's diagram) - the HTML the scan already
+    fetched (`ctx.http.text`), same-host JavaScript files (the same "third-party CDN
+    noise is less interesting" heuristic analyzers/secret_scanner.py already uses), and
+    the response headers. No new network calls beyond fetching those same-host scripts,
+    capped at `max_js_files`."""
+    base_url = ctx.http.url
+    base_host = urlparse(base_url).hostname or ""
+
+    script_urls: List[str] = []
+    for script in ctx.soup.find_all("script"):
+        src = script.get("src")
+        if not src:
+            continue
+        absolute_url = urljoin(base_url, src)
+        if urlparse(absolute_url).hostname == base_host:
+            script_urls.append(absolute_url)
+    script_urls = list(dict.fromkeys(script_urls))[:max_js_files]
+
+    javascript: Dict[str, str] = {}
+    for url in script_urls:
+        try:
+            response, _ = client.get(url)
+            javascript[url] = response.text
+        except Exception:
+            continue
+
+    return {"html": ctx.http.text, "javascript": javascript, "headers": ctx.raw_headers}
 
 
 @dataclass
@@ -61,6 +93,24 @@ def build_pipeline(
 
     def _run_secret_discovery(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.secret_discovery_engine.analyze(ctx.soup, ctx.http.url, ctx.http.text)
+
+    def _run_secret_intelligence(ctx: ScanContext) -> Dict[str, Any]:
+        evidence = _collect_secret_evidence(
+            ctx, scanner.client, scanner.secret_intelligence_engine.detector.max_js_files
+        )
+        # Stashed under a name no AnalyzerStep/ScanResult reads directly (item 6's flag
+        # detection reuses this exact evidence shape) - avoids fetching the same
+        # same-host JavaScript files a second time for the flag_detection stage below.
+        ctx.reports["_shared_evidence_cache"] = evidence
+        return scanner.secret_intelligence_engine.detect(evidence)
+
+    def _run_flag_detection(ctx: ScanContext) -> Dict[str, Any]:
+        evidence = ctx.reports.get("_shared_evidence_cache") or _collect_secret_evidence(
+            ctx, scanner.client, scanner.flag_detector_engine.max_js_files
+        )
+        candidates = scanner.flag_detector_engine.detect(evidence)
+        flags = scanner.flag_classifier_engine.build_flag_evidence(ctx.target, candidates)
+        return {"flags": [flag.to_dict() for flag in flags], "total": len(flags)}
 
     def _run_api_discovery(ctx: ScanContext) -> Dict[str, Any]:
         return scanner.api_analysis_engine.analyze(ctx.http.url)
@@ -148,6 +198,19 @@ def build_pipeline(
             run=_run_secret_discovery,
             empty_result=dict(EMPTY_SECRET_DISCOVERY_REPORT),
             enabled=config.modules.secret_discovery,
+        ),
+        AnalyzerStep(
+            name="secret_intelligence",
+            run=_run_secret_intelligence,
+            empty_result=dict(EMPTY_SECRET_INTELLIGENCE_REPORT),
+            enabled=config.modules.secret_intelligence,
+        ),
+        AnalyzerStep(
+            name="flag_detection",
+            run=_run_flag_detection,
+            empty_result={"flags": [], "total": 0},
+            enabled=config.modules.secret_intelligence,
+            depends_on=["secret_intelligence"],
         ),
         AnalyzerStep(
             name="api_discovery",

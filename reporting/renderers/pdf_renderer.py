@@ -56,6 +56,7 @@ class PDFRenderer(BaseRenderer):
         self._security_posture(story, styles, payload)
         self._risk_analysis(story, styles, payload)
         self._attack_surface(story, styles, payload)
+        self._ctf_progress(story, styles, payload)
         self._findings(story, styles, payload)
         self._mitre_mapping(story, styles, payload)
         self._owasp_mapping(story, styles, payload)
@@ -152,6 +153,54 @@ class PDFRenderer(BaseRenderer):
                 [node.get("name"), node.get("type"), str(node.get("score"))] for node in top_risk_nodes
             ]
             table = Table(rows, colWidths=[220, 140, 140])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        story.append(PageBreak())
+
+    def _ctf_progress(self, story, styles, payload) -> None:
+        """Ders 41 item 32's "CyberRecon CTF Report" section - Progress percentage,
+        Evidence count, Flag Candidates count, Risk Summary. CTF/lab-focused, so this
+        section only ever shows masked flag values (item 30 - never the flag itself)."""
+        ctf = payload.get("ctf") or {}
+        progress = ctf.get("progress") or {}
+        story.append(Paragraph("CTF Progress", styles["Heading1"]))
+        story.append(
+            Paragraph(
+                f"Progress: {progress.get('percent', 0)}% "
+                f"({progress.get('completed', 0)}/{progress.get('total', 0)} stages completed)",
+                styles["Normal"],
+            )
+        )
+        stages = progress.get("stages") or {}
+        if stages:
+            story.append(Spacer(1, 8))
+            rows = [["Stage", "Status"]] + [
+                [stage.replace("_", " ").title(), status] for stage, status in stages.items()
+            ]
+            table = Table(rows, colWidths=[260, 140])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+
+        story.append(Spacer(1, 8))
+        story.append(Paragraph(f"Evidence Items: {len(ctf.get('evidence') or [])}", styles["Normal"]))
+
+        flag_candidates = ctf.get("flag_candidates") or []
+        story.append(Spacer(1, 8))
+        story.append(Paragraph(f"Flag Candidates: {len(flag_candidates)}", styles["Normal"]))
+        if flag_candidates:
+            rows = [["Location", "Confidence", "Masked Value"]] + [
+                [flag.get("location", "-"), flag.get("confidence_label", "-"), flag.get("masked_value", "-")]
+                for flag in flag_candidates
+            ]
+            table = Table(rows, colWidths=[180, 100, 160])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+
+        risk_summary = ctf.get("risk_summary") or {}
+        if risk_summary:
+            story.append(Spacer(1, 8))
+            rows = [["Severity", "Count"]] + [[level, str(count)] for level, count in risk_summary.items()]
+            table = Table(rows, colWidths=[200, 200])
             table.setStyle(TABLE_STYLE)
             story.append(table)
         story.append(PageBreak())
