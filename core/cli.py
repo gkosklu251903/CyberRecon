@@ -7,6 +7,7 @@ from typing import Any, Optional
 import typer
 from rich.table import Table
 
+from core.attack_surface.surface_engine import AttackSurfaceEngine
 from core.banner import show_banner
 from core.config_loader import AppConfig, available_profiles, load_config
 from core.history.history_manager import HistoryManager
@@ -1381,6 +1382,105 @@ def generate_report(
     for path in written_paths:
         console.print(str(path))
     console.print(f"\n[dim]Integrity hash (sha256): {model.integrity_hash}[/dim]")
+
+
+@app.command("attack-surface")
+def attack_surface_command(
+    targets: list[str] = typer.Argument(
+        ...,
+        help="One or more targets (hostname/URL), and/or paths to .txt or .csv target list files "
+        "(Ders 38 item 20's multi-target attack surface).",
+    ),
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+) -> None:
+    """Ders 38's Attack Surface Intelligence - runs a scan and reports the discovered
+    domain/subdomain/IP/port/service/web-app inventory, its exposure breakdown, and the
+    highest-risk assets. Purely reporting on what a scan already found: CyberRecon never
+    attacks the surface it maps."""
+    show_banner()
+
+    config = load_config()
+    set_level(config.logging.level)
+
+    target_strings = load_targets(targets) or list(config.scan.default_targets)
+    if not target_strings:
+        console.print("[red]No valid targets found.[/red]")
+        raise typer.Exit(code=1)
+
+    orchestrator = ScanOrchestrator()
+    scan_id, jobs, rejected = orchestrator.prepare(target_strings)
+    for entry in rejected:
+        console.print(f"[yellow]Skipping {entry['target']!r}: {entry['reason']}[/yellow]")
+    if not jobs:
+        console.print("[red]No valid, in-scope targets to assess.[/red]")
+        raise typer.Exit(code=1)
+
+    engine = AttackSurfaceEngine()
+    parsed_ports = _parse_ports(ports) if ports else None
+    surfaces = []
+    for job in jobs:
+        result = Scanner(config).scan(
+            job.target.url, ports=parsed_ports, port_range=port_range or None, scan_id=scan_id
+        )
+        surface = engine.build(target=job.target.host, graph=result.get("graph", {}), record_trend=True)
+        surfaces.append(surface)
+        _print_attack_surface(surface)
+
+    if len(surfaces) > 1:
+        aggregate = engine.aggregate_multi_target(surfaces)
+        console.print(
+            f"[bold]Total Attack Surface: {aggregate['overall']['total_assets']} assets across "
+            f"{aggregate['overall']['targets_scanned']} targets[/bold]"
+        )
+
+
+def _print_attack_surface(surface: Any) -> None:
+    console.print(f"\n[bold]Target:[/bold] {surface.target}\n")
+
+    asset_table = Table(title="Assets")
+    asset_table.add_column("Type")
+    asset_table.add_column("Count")
+    for label, key in (
+        ("Domains", "domains"),
+        ("Subdomains", "subdomains"),
+        ("IPs", "ips"),
+        ("Ports", "ports"),
+        ("Services", "services"),
+        ("Web Apps", "web_apps"),
+        ("APIs", "apis"),
+        ("Endpoints", "endpoints"),
+        ("Technologies", "technologies"),
+    ):
+        asset_table.add_row(label, str(surface.summary.get(key, 0)))
+    console.print(asset_table)
+
+    exposure_table = Table(title="Exposure")
+    exposure_table.add_column("Level")
+    exposure_table.add_column("Count")
+    for label in ("high", "medium", "low"):
+        exposure_table.add_row(label.capitalize(), str(surface.exposure_summary.get(label, 0)))
+    console.print(exposure_table)
+
+    if surface.top_risky_assets:
+        risky_table = Table(title="Top Risky Assets")
+        risky_table.add_column("#")
+        risky_table.add_column("Asset")
+        risky_table.add_column("Risk")
+        risky_table.add_column("Level")
+        for index, asset in enumerate(surface.top_risky_assets, start=1):
+            risky_table.add_row(str(index), asset["value"], str(asset["risk_score"]), asset["risk_level"])
+        console.print(risky_table)
+
+    if surface.shadow_assets:
+        console.print(f"[yellow]Potential Shadow Assets:[/yellow] {', '.join(surface.shadow_assets)}")
+
+    if surface.trend.get("available"):
+        sign = "+" if surface.trend["delta"] >= 0 else ""
+        console.print(
+            f"[dim]Attack Surface {surface.trend['trend'].title()}: {sign}{surface.trend['percent']}% "
+            f"({surface.trend['previous']} -> {surface.trend['current']})[/dim]"
+        )
 
 
 @app.command()

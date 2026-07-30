@@ -127,6 +127,7 @@ class Report:
         historical = report.get("historical") or {"available": False}
         findings = decision_engine.get("priority_findings", [])
         graph = report.get("graph", {}) or {}
+        attack_surface_intelligence = report.get("attack_surface_intelligence", {}) or {}
 
         metadata = ReportMetadata(
             report_id=f"R-{datetime.now(timezone.utc):%Y}-{uuid.uuid4().hex[:6].upper()}",
@@ -152,6 +153,13 @@ class Report:
                 "asset_summary": report.get("asset_summary", {}),
                 "top_risk_nodes": graph.get("top_risk_nodes", []),
                 "attack_paths": graph.get("attack_paths", []),
+                # Ders 38 item 16's "ATTACK SURFACE" report section - Total Assets/
+                # Domains/Subdomains/IPs/Services/Web Apps/High Exposure plus the Top
+                # Risky Assets ranking, straight off AttackSurfaceEngine's output.
+                "inventory": attack_surface_intelligence.get("attack_surface", {}),
+                "exposure": attack_surface_intelligence.get("exposure", {}),
+                "top_risky_assets": attack_surface_intelligence.get("top_risky_assets", []),
+                "shadow_assets": attack_surface_intelligence.get("shadow_assets", {}),
             },
             historical_analysis=_build_historical_analysis(historical),
             mitre_mapping={

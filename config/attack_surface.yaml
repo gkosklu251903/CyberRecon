@@ -1,0 +1,105 @@
+# Attack Surface Intelligence (Ders 38).
+#
+# core/relationship_engine.py (Ders 26) already builds the domain/subdomain/ip/port/
+# service/technology/api/endpoint graph from a scan. core/attack_surface/ turns that graph
+# into a scored asset inventory - this file is what lets the exposure/criticality/risk
+# math change without touching Python, same convention config/posture.yaml and
+# config/correlation.yaml already use.
+
+# Item 5's exposure baseline per class - Public Internet is the riskiest, Internal the
+# safest, Unknown the honest middle ground when a recon tool can't tell.
+exposure_weights:
+  PUBLIC: 100
+  EXTERNAL: 80
+  INTERNAL: 40
+  UNKNOWN: 20
+
+# core/attack_surface/exposure_analyzer.py's asset-type -> exposure-class default. A
+# passive external recon tool never sees "internal" assets directly, so every discovered
+# type defaults to an internet-reachable class; TECHNOLOGY is UNKNOWN because a detected
+# stack is an attribute of an asset, not itself a reachable endpoint.
+exposure_class_by_type:
+  DOMAIN: PUBLIC
+  SUBDOMAIN: PUBLIC
+  WEB_APP: PUBLIC
+  API: PUBLIC
+  ENDPOINT: PUBLIC
+  IP: EXTERNAL
+  PORT: EXTERNAL
+  SERVICE: EXTERNAL
+  TECHNOLOGY: UNKNOWN
+
+# Exposure score -> High/Medium/Low band for item 19's CLI summary and item 17's JSON.
+exposure_bands:
+  - {min: 80, label: "high"}
+  - {min: 40, label: "medium"}
+  - {min: 0, label: "low"}
+
+# Item 6's Asset Criticality - separate from exposure. Every asset starts at its type's
+# base criticality, then a keyword match against the asset's value (case-insensitive) can
+# raise it - e.g. "Public Admin API" (api.example.com, matches both a high-criticality type
+# and the "admin"/"api" keywords) scores much higher than "Public Blog" (a plain subdomain,
+# no keyword match, stays at its type base).
+criticality_type_base:
+  DOMAIN: 50
+  SUBDOMAIN: 40
+  IP: 30
+  PORT: 20
+  SERVICE: 30
+  WEB_APP: 60
+  API: 70
+  ENDPOINT: 50
+  TECHNOLOGY: 20
+
+criticality_keywords:
+  critical: {score: 100, values: [admin, payment, billing, database, db, secret, vault]}
+  high: {score: 80, values: [api, auth, login, account, internal, vpn]}
+  medium: {score: 60, values: [mail, smtp, backup]}
+
+# Item 7's Attack Surface Risk = Exposure + Criticality + Finding Impact, weighted so the
+# three add up to 100 (same "weights sum to 100" convention config/posture.yaml uses).
+risk_weights:
+  exposure: 35
+  criticality: 35
+  finding_impact: 30
+
+# Per-finding-severity contribution to an asset's Finding Impact factor - reuses
+# config/posture.yaml's severity_weight scale so a Critical means the same thing here as
+# it does in the Security Posture score.
+finding_severity_weight:
+  Critical: 100
+  High: 60
+  Medium: 30
+  Low: 10
+  Info: 2
+
+# Finding Impact = the asset's single worst finding, plus a small bonus per additional
+# finding (capped) - one Critical already saturates most of the factor, but ten Lows still
+# count for something.
+finding_impact_bonus_per_extra: 5
+finding_impact_bonus_cap: 30
+
+# Final combined Attack Surface Risk score -> HIGH/MEDIUM/LOW risk level (item 7's "api.
+# example.com ... Attack Surface Risk: HIGH").
+risk_bands:
+  - {min: 75, level: "HIGH"}
+  - {min: 45, level: "MEDIUM"}
+  - {min: 0, level: "LOW"}
+
+# Item 12's Shadow/Unknown Asset Detection. A discovered SUBDOMAIN/DOMAIN whose first DNS
+# label matches `known_prefixes` is a Known Asset; one matching `shadow_keywords` is a
+# Potential Shadow Asset (dev/staging/old builds that were never meant to stay reachable);
+# anything else discovered is simply Unknown - present, but not explicitly expected.
+known_prefixes: [www, api, mail, cdn, shop, blog]
+shadow_keywords: [dev, staging, stage, test, old, backup, bak, temp, uat, demo, beta, internal, legacy]
+
+# Item 11's Priority Ranking - how many of the highest-risk assets to surface.
+top_risky_count: 5
+
+# Item 14's Attack Surface Trend - growth/reduction percentage bands for the headline
+# "Attack Surface Growth: +58%" / "Attack Surface Reduction: -26%" sentence.
+trend:
+  growth_label: "GROWTH"
+  reduction_label: "REDUCTION"
+  stable_label: "STABLE"
+  stable_threshold_percent: 5

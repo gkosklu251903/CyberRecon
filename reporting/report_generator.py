@@ -1,9 +1,11 @@
 from typing import Any, Dict, List, Optional
 
+from core.attack_surface.surface_engine import AttackSurfaceEngine
 from core.correlation.correlation_engine import AssetFindingCorrelationEngine
 from core.correlation.correlation_graph import CorrelationGraphBuilder
 from core.posture.posture_analyzer import DEFAULT_SEVERITY_WEIGHT
 from core.posture.posture_engine import SecurityPostureEngine
+from models.attack_surface import EXPOSURE_EXTERNAL
 from models.finding_lifecycle import FindingLifecycle
 
 SEVERITY_LEVELS = ("Critical", "High", "Medium", "Low")
@@ -66,6 +68,22 @@ def build_report(
         lifecycles=lifecycles or [],
     )
 
+    # Ders 38: Attack Surface Intelligence - reshapes the Knowledge Graph (Ders 26,
+    # scan_result["graph"]) into a scored asset inventory (exposure/criticality/risk,
+    # priority ranking, shadow asset detection), computed before Security Posture so its
+    # headline counts (item 15) can feed straight into the posture score without a second
+    # graph traversal.
+    attack_surface = AttackSurfaceEngine().build(
+        target=scan_result.get("target", ""), graph=scan_result.get("graph", {})
+    )
+    attack_surface_dict = attack_surface.to_dict()
+    posture_attack_surface = {
+        "assets": len(attack_surface.assets),
+        "external": sum(1 for asset in attack_surface.assets if asset.exposure_class == EXPOSURE_EXTERNAL),
+        "high_exposure": attack_surface.exposure_summary.get("high", 0),
+        "unknown": len(attack_surface.unknown_assets),
+    }
+
     # Ders 34: Security Posture Engine - combines Ders 31's risk, Ders 33's correlation
     # (computed just above) and Ders 32's history/trend into one overall score/grade,
     # rather than a fourth independent scoring pass.
@@ -81,6 +99,7 @@ def build_report(
         correlation_results=asset_correlation_results,
         risk_trend=risk_trend,
         recommendations=decision_engine_report.get("recommendations", []),
+        attack_surface=posture_attack_surface,
     )
 
     return {
@@ -155,6 +174,7 @@ def build_report(
         "decision": scan_result["decision_report"],
         "decision_engine": scan_result.get("decision_engine", {}),
         "graph": scan_result.get("graph", {}),
+        "attack_surface_intelligence": attack_surface_dict,
         "threat_intelligence": scan_result.get("threat_intel", {}),
         "passive_recon": scan_result.get("passive_recon", {}),
         "historical": historical if historical is not None else {"available": False},
