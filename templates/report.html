@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CyberRecon Security Assessment - {{ report.target }}</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 0 32px 48px; color: #1c2530; background: #ffffff; }
+    header.cover { padding: 32px 0 16px; border-bottom: 3px solid #0f4c81; margin-bottom: 24px; }
+    header.cover h1 { color: #0f4c81; margin: 0 0 4px; }
+    header.cover .meta { color: #5a6b7b; font-size: 0.9em; }
+    h2 { color: #0f4c81; border-bottom: 1px solid #d9e2ec; padding-bottom: 6px; margin-top: 36px; }
+    h3 { color: #26384a; margin-bottom: 6px; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+    th, td { border: 1px solid #d9e2ec; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f3f7fb; }
+    .section { margin-bottom: 16px; }
+    .score-card { display: flex; gap: 24px; align-items: center; background: #f3f7fb; border-radius: 10px; padding: 20px; margin-bottom: 24px; }
+    .score-card .score { font-size: 2.4em; font-weight: bold; color: #0f4c81; }
+    .score-card .grade { font-size: 1.6em; font-weight: bold; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; color: white; font-size: 0.85em; }
+    .narrative { font-size: 1.05em; line-height: 1.5; }
+    footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid #d9e2ec; color: #8592a1; font-size: 0.8em; }
+    .code { font-family: monospace; background: #f7f7f7; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header class="cover">
+    <h1>CyberRecon Security Assessment</h1>
+    <div class="meta">
+      Target: <strong>{{ report.target }}</strong> &middot;
+      Report ID: {{ report.metadata.report_id }} &middot;
+      Generated: {{ report.metadata.generated_at }} &middot;
+      {{ report.metadata.tool }} v{{ report.metadata.version }}
+    </div>
+  </header>
+
+  <div class="section score-card">
+    <div>
+      <div class="score">{{ report.executive_summary.security_score if report.executive_summary.security_score is not none else "-" }}/100</div>
+      <div>Security Score</div>
+    </div>
+    <div>
+      <div class="grade">{{ report.executive_summary.grade or "-" }}</div>
+      <div>Grade</div>
+    </div>
+    <div>
+      <span class="badge" style="background: {{ (report.executive_summary.risk or 'INFO') | severity_color }}">
+        {{ report.executive_summary.risk or "UNKNOWN" }}
+      </span>
+      <div>Risk</div>
+    </div>
+    <div>
+      {{ report.executive_summary.trend or "-" }}
+      <div>Trend</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Executive Summary</h2>
+    <p class="narrative">{{ report.executive_summary.narrative }}</p>
+    <p>{{ report.executive_summary.trend_sentence }}</p>
+    <table>
+      <tr><th>Critical</th><th>High</th><th>Medium</th><th>Low</th><th>Info</th></tr>
+      <tr>
+        {% for level in ["Critical", "High", "Medium", "Low", "Info"] %}
+          <td>{{ report.executive_summary.severity_counts.get(level, 0) if report.executive_summary.severity_counts else 0 }}</td>
+        {% endfor %}
+      </tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Security Posture</h2>
+    {% set posture = report.security_posture.security_posture if report.security_posture else {} %}
+    <table>
+      <tr><th>Score</th><td>{{ posture.score if posture else "-" }}/100</td></tr>
+      <tr><th>Grade</th><td>{{ posture.grade if posture else "-" }}</td></tr>
+      <tr><th>Risk</th><td>{{ posture.risk if posture else "-" }}</td></tr>
+      <tr><th>Trend</th><td>{{ posture.trend if posture else "-" }}</td></tr>
+      <tr><th>Decision Priority</th><td>{{ posture.decision_priority if posture else "-" }}</td></tr>
+    </table>
+    <h3>Breakdown</h3>
+    {% if report.security_posture.breakdown %}
+      <table>
+        <tr><th>Factor</th><th>Points</th></tr>
+        {% for factor in report.security_posture.breakdown %}
+          <tr><td>{{ factor.label }}</td><td>{{ factor.points }} / {{ factor.max_points }}</td></tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+    <h3>Lifecycle</h3>
+    <table>
+      <tr><th>New</th><th>Persistent</th><th>Resolved</th></tr>
+      <tr>
+        <td>{{ report.security_posture.lifecycle.new if report.security_posture.lifecycle else 0 }}</td>
+        <td>{{ report.security_posture.lifecycle.persistent if report.security_posture.lifecycle else 0 }}</td>
+        <td>{{ report.security_posture.lifecycle.resolved if report.security_posture.lifecycle else 0 }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Technical Findings</h2>
+    {% if report.findings %}
+      {% for finding in report.findings %}
+        <h3>Finding {{ loop.index }}: {{ finding.title }}</h3>
+        <table>
+          <tr><th>Severity</th><td><span class="badge" style="background: {{ finding.severity | severity_color }}">{{ finding.severity }}</span></td></tr>
+          <tr><th>Confidence</th><td>{{ finding.confidence if finding.confidence is not none else "-" }}</td></tr>
+          <tr><th>Category</th><td>{{ finding.category or "-" }}</td></tr>
+          <tr><th>Risk Score</th><td>{{ finding.risk.score if finding.risk else "-" }}</td></tr>
+          <tr><th>Description</th><td>{{ finding.description or "-" }}</td></tr>
+          <tr><th>Remediation</th><td>{{ finding.recommendation or finding.remediation or "-" }}</td></tr>
+        </table>
+      {% endfor %}
+    {% else %}
+      <p>No findings recorded.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Correlation Analysis</h2>
+    {% if report.correlations %}
+      <table>
+        <tr><th>Asset</th><th>Correlation Score</th><th>Priority</th><th>Relations</th></tr>
+        {% for asset in report.correlations %}
+          <tr>
+            <td>{{ asset.asset }}</td>
+            <td>{{ asset.correlation_score }}</td>
+            <td>{{ asset.priority }}</td>
+            <td>
+              {% for correlation in asset.correlations %}
+                {{ correlation.type }} ({{ (correlation.confidence * 100) | round | int }}%){% if not loop.last %}, {% endif %}
+              {% endfor %}
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No correlations detected.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Attack Surface</h2>
+    <table>
+      <tr><th>Host</th><td>{{ report.attack_surface.asset_summary.host or "-" }}</td></tr>
+      <tr><th>Open Ports</th><td>{{ report.attack_surface.asset_summary.open_ports | default([]) | join(", ") or "-" }}</td></tr>
+      <tr><th>Technologies</th><td>{{ report.attack_surface.asset_summary.technologies | default([]) | join(", ") or "-" }}</td></tr>
+    </table>
+    {% if report.attack_surface.top_risk_nodes %}
+      <h3>Top Risk Nodes</h3>
+      <table>
+        <tr><th>Name</th><th>Type</th><th>Score</th></tr>
+        {% for node in report.attack_surface.top_risk_nodes %}
+          <tr><td>{{ node.name }}</td><td>{{ node.type }}</td><td>{{ node.score }}</td></tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Historical Analysis</h2>
+    {% if report.historical_analysis.available %}
+      <p>{{ report.historical_analysis.summary_sentence }}</p>
+      <table>
+        <tr><th>Previous Risk</th><td>{{ report.historical_analysis.previous_scan.risk_score }}</td></tr>
+        <tr><th>Current Risk</th><td>{{ report.historical_analysis.current_scan.risk_score }}</td></tr>
+        <tr><th>Trend</th><td>{{ report.historical_analysis.risk_trend.trend }}</td></tr>
+        <tr><th>New Findings</th><td>{{ report.historical_analysis.new_findings_count }}</td></tr>
+        <tr><th>Resolved Findings</th><td>{{ report.historical_analysis.resolved_findings_count }}</td></tr>
+        <tr><th>Persistent Findings</th><td>{{ report.historical_analysis.persistent_findings_count }}</td></tr>
+      </table>
+    {% else %}
+      <p>Not enough scan history for this target yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>MITRE ATT&amp;CK Mapping</h2>
+    {% if report.mitre_mapping.tactic_summary %}
+      <table>
+        <tr><th>Tactic</th><th>Findings</th></tr>
+        {% for tactic, count in report.mitre_mapping.tactic_summary.items() %}
+          <tr><td>{{ tactic }}</td><td>{{ count }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No MITRE ATT&amp;CK mappings.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>OWASP Top 10 Mapping</h2>
+    {% if report.owasp_mapping.category_summary %}
+      <table>
+        <tr><th>Category</th><th>Findings</th></tr>
+        {% for category, count in report.owasp_mapping.category_summary.items() %}
+          <tr><td>{{ category }}</td><td>{{ count }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No OWASP Top 10 mappings.</p>
+    {% endif %}
+  </div>
+
+  <div class="section">
+    <h2>Priority Recommendations</h2>
+    {% if report.recommendations %}
+      <ol>
+        {% for rec in report.recommendations %}
+          <li><strong>{{ rec.title }}</strong> - {{ rec.remediation }}</li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p>No recommendations available.</p>
+    {% endif %}
+  </div>
+
+  {% if report.plugins %}
+  <div class="section">
+    <h2>Plugin Results</h2>
+    <table>
+      <tr><th>Plugin</th><th>Status</th><th>Findings</th></tr>
+      {% for plugin in report.plugins %}
+        <tr>
+          <td>{{ plugin.name or plugin.plugin }}</td>
+          <td>{{ plugin.status }}</td>
+          <td>{{ plugin.findings | default([]) | length }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  <footer>
+    Report integrity hash ({{ integrity_algorithm }}): <span class="code">{{ report.integrity_hash }}</span>
+  </footer>
+</body>
+</html>

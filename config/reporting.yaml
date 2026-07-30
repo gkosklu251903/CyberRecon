@@ -1,0 +1,14 @@
+# Ders 37's Professional Reporting Engine - metadata stamped on every unified Report
+# (reporting/report_model.py) and defaults for the `report` CLI command.
+tool:
+  name: CyberRecon
+  version: "0.3"
+
+output:
+  # Deliberately distinct from `scan`'s own --report-dir (default "output/") - the
+  # `report` command's unified JSON/HTML/PDF triplet lives in its own directory.
+  directory: reports
+
+integrity:
+  # Ders 37 item 20 - algorithm used for Report.compute_hash(). hashlib must support it.
+  hash_algorithm: sha256

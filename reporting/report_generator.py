@@ -161,4 +161,5 @@ def build_report(
         "asset_correlation": [result.to_dict() for result in asset_correlation_results],
         "correlation_graph": CorrelationGraphBuilder().build(asset_correlation_results),
         "security_posture": security_posture.to_dict(),
+        "plugin_results": scan_result.get("plugin_results", []),
     }

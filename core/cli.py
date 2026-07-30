@@ -24,6 +24,11 @@ from models.target import Target
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
+from reporting.renderers.html_renderer import HTMLRenderer
+from reporting.renderers.json_renderer import JSONRenderer
+from reporting.renderers.pdf_renderer import PDFRenderer
+from reporting.report_context import ReportContext
+from reporting.report_model import Report
 from scanners.scanner import Scanner
 
 app = typer.Typer()
@@ -1287,6 +1292,95 @@ def _make_report_filename(target: str) -> str:
     base = parsed.netloc or parsed.path or target
     sanitized = re.sub(r"[^A-Za-z0-9_.-]", "_", base)
     return sanitized.strip("._-") or "cyberrecon_report"
+
+
+def _next_scan_number(report_dir: Path) -> int:
+    """Ders 37 item 3/15's `scan_001.json`/`scan_001.html`/`scan_001.pdf` naming - the
+    next unused number across every format already in `report_dir`, so `--format all`
+    followed later by `--format pdf` doesn't silently overwrite an earlier scan_001.json."""
+    numbers = []
+    for pattern in ("scan_*.json", "scan_*.html", "scan_*.pdf"):
+        for path in report_dir.glob(pattern):
+            try:
+                numbers.append(int(path.stem.split("_")[1]))
+            except (IndexError, ValueError):
+                continue
+    return max(numbers, default=0) + 1
+
+
+REPORT_RENDERERS = {"json": JSONRenderer, "html": HTMLRenderer, "pdf": PDFRenderer}
+
+
+@app.command("report")
+def generate_report(
+    target: str,
+    format: str = typer.Option(
+        "json", "--format", help="Output format: json, html, pdf, or all (Ders 37 item 21)."
+    ),
+    report_dir: Path = typer.Option(Path("reports"), help="Directory to save the generated report(s)."),
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 80,443,8080."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+) -> None:
+    """Ders 37's Professional Reporting Engine - runs a scan, builds the unified Report
+    Model (metadata/executive summary/security posture/findings/correlations/attack
+    surface/historical analysis/MITRE+OWASP mapping/recommendations/plugin results), and
+    renders it through one or more of JSONRenderer/HTMLRenderer/PDFRenderer. Distinct
+    from `scan`'s own --json-report/--html/--pdf flags, which still produce the deeper
+    per-module technical dump (reporting.build_report's full dict) into --report-dir
+    (default "output/") - this command's output is the compact, presentation-ready
+    assessment report, saved into its own "reports/" directory by default."""
+    show_banner()
+
+    formats = list(REPORT_RENDERERS) if format == "all" else [format]
+    unknown = [fmt for fmt in formats if fmt not in REPORT_RENDERERS]
+    if unknown:
+        console.print(f"[red]Unknown format(s): {', '.join(unknown)}. Use json, html, pdf, or all.[/red]")
+        raise typer.Exit(code=1)
+
+    config = load_config()
+    set_level(config.logging.level)
+
+    orchestrator = ScanOrchestrator()
+    scan_id, jobs, rejected = orchestrator.prepare([target])
+    if not jobs:
+        reason = rejected[0]["reason"] if rejected else "invalid target"
+        console.print(f"[red]Cannot report on {target!r}: {reason}[/red]")
+        raise typer.Exit(code=1)
+    job_target = jobs[0].target
+
+    scanner = Scanner(config)
+    result = scanner.scan(
+        job_target.url,
+        ports=_parse_ports(ports) if ports else None,
+        port_range=port_range or None,
+        scan_id=scan_id,
+    )
+
+    history_manager = HistoryManager()
+    history_manager.record(target=job_target.host, scan_result=result, scan_id=scan_id)
+    historical = history_manager.compare(job_target.host)
+
+    context = ReportContext(
+        scan_result=result, historical=historical, lifecycles=history_manager.get_lifecycles(job_target.host)
+    )
+    model = Report.from_scan_report(context.build())
+
+    report_dir.mkdir(parents=True, exist_ok=True)
+    base_name = f"scan_{_next_scan_number(report_dir):03d}"
+
+    console.print("Generating reports...\n")
+    written_paths: list[Path] = []
+    for fmt in formats:
+        renderer = REPORT_RENDERERS[fmt]()
+        output_path = report_dir / f"{base_name}.{renderer.extension}"
+        renderer.save(model, output_path)
+        console.print(f"[green]✓[/green] {fmt.upper()}")
+        written_paths.append(output_path)
+
+    console.print("\nReports generated:")
+    for path in written_paths:
+        console.print(str(path))
+    console.print(f"\n[dim]Integrity hash (sha256): {model.integrity_hash}[/dim]")
 
 
 @app.command()

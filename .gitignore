@@ -13,6 +13,10 @@ htmlcov/
 
 output/
 
+# Ders 37: `report` command's output directory (runtime-generated, per-machine).
+reports/*
+!reports/.gitkeep
+
 # Ders 32: local scan-history JSON store (runtime-generated, per-machine).
 data/history/
 

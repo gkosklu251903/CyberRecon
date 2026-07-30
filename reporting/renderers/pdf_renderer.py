@@ -1,0 +1,243 @@
+from __future__ import annotations
+
+from io import BytesIO
+from typing import Any, Dict, List
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from reporting.renderers.base_renderer import BaseRenderer
+from reporting.report_model import Report
+
+TABLE_STYLE = TableStyle(
+    [
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f3f7fb")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.grey),
+        ("BOX", (0, 0), (-1, -1), 0.25, colors.grey),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]
+)
+
+
+def _dash(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value) if value else "-"
+    return str(value)
+
+
+def _key_value_table(mapping: Dict[str, Any], col_widths=(160, 340)) -> Table:
+    table = Table([[str(key), _dash(value)] for key, value in mapping.items()], colWidths=list(col_widths))
+    table.setStyle(TABLE_STYLE)
+    return table
+
+
+class PDFRenderer(BaseRenderer):
+    """Ders 37 items 15/16 - a fixed cover -> executive summary -> ... -> appendix
+    structure built with ReportLab (item 16's reasons: Python-native, tables, headings,
+    page numbers). Distinct from reporting.pdf_report.save_pdf_report (the pre-Ders-37
+    deep per-module technical dump), which keeps working unchanged."""
+
+    extension = "pdf"
+
+    def render(self, report: Report) -> bytes:
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=letter, title=f"CyberRecon Report - {report.target}")
+        styles = getSampleStyleSheet()
+        story: List[Any] = []
+
+        payload = report.to_dict()
+
+        self._cover(story, styles, payload)
+        self._executive_summary(story, styles, payload)
+        self._security_posture(story, styles, payload)
+        self._risk_analysis(story, styles, payload)
+        self._attack_surface(story, styles, payload)
+        self._findings(story, styles, payload)
+        self._mitre_mapping(story, styles, payload)
+        self._owasp_mapping(story, styles, payload)
+        self._historical_analysis(story, styles, payload)
+        self._recommendations(story, styles, payload)
+        self._appendix(story, styles, payload)
+
+        doc.build(story)
+        return buffer.getvalue()
+
+    def _cover(self, story, styles, payload) -> None:
+        metadata = payload["metadata"]
+        story.append(Paragraph("CyberRecon Security Assessment", styles["Title"]))
+        story.append(Spacer(1, 12))
+        story.append(_key_value_table({
+            "Target": payload["target"],
+            "Report ID": metadata["report_id"],
+            "Generated": metadata["generated_at"],
+            "Tool": f"{metadata['tool']} v{metadata['version']}",
+        }))
+        story.append(PageBreak())
+
+    def _executive_summary(self, story, styles, payload) -> None:
+        summary = payload["executive_summary"]
+        story.append(Paragraph("Executive Summary", styles["Heading1"]))
+        story.append(Paragraph(summary.get("narrative", ""), styles["Normal"]))
+        story.append(Paragraph(summary.get("trend_sentence", ""), styles["Normal"]))
+        story.append(Spacer(1, 8))
+        story.append(_key_value_table({
+            "Security Score": f"{summary.get('security_score', '-')}/100",
+            "Grade": summary.get("grade"),
+            "Risk": summary.get("risk"),
+            "Trend": summary.get("trend"),
+        }))
+        story.append(Spacer(1, 8))
+        severity_counts = summary.get("severity_counts") or {}
+        if severity_counts:
+            rows = [["Severity", "Count"]] + [[level, str(count)] for level, count in severity_counts.items()]
+            table = Table(rows, colWidths=[200, 200])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        story.append(PageBreak())
+
+    def _security_posture(self, story, styles, payload) -> None:
+        posture_payload = payload["security_posture"] or {}
+        posture = posture_payload.get("security_posture", {})
+        story.append(Paragraph("Security Posture", styles["Heading1"]))
+        story.append(_key_value_table({
+            "Score": f"{posture.get('score', '-')}/100",
+            "Grade": posture.get("grade"),
+            "Risk": posture.get("risk"),
+            "Trend": posture.get("trend"),
+            "Decision Priority": posture.get("decision_priority"),
+        }))
+        story.append(Spacer(1, 8))
+        breakdown = posture_payload.get("breakdown") or []
+        if breakdown:
+            rows = [["Factor", "Points"]] + [
+                [factor["label"], f"{factor['points']}/{factor['max_points']}"] for factor in breakdown
+            ]
+            table = Table(rows, colWidths=[260, 140])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        story.append(PageBreak())
+
+    def _risk_analysis(self, story, styles, payload) -> None:
+        story.append(Paragraph("Risk Analysis", styles["Heading1"]))
+        correlations = payload.get("correlations") or []
+        if correlations:
+            rows = [["Asset", "Correlation Score", "Priority"]] + [
+                [asset.get("asset"), str(asset.get("correlation_score")), asset.get("priority")]
+                for asset in correlations
+            ]
+            table = Table(rows, colWidths=[220, 140, 140])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        else:
+            story.append(Paragraph("No correlated risk detected.", styles["Normal"]))
+        story.append(PageBreak())
+
+    def _attack_surface(self, story, styles, payload) -> None:
+        attack_surface = payload.get("attack_surface") or {}
+        asset_summary = attack_surface.get("asset_summary") or {}
+        story.append(Paragraph("Attack Surface", styles["Heading1"]))
+        story.append(_key_value_table({
+            "Host": asset_summary.get("host"),
+            "Open Ports": asset_summary.get("open_ports"),
+            "Technologies": asset_summary.get("technologies"),
+        }))
+        top_risk_nodes = attack_surface.get("top_risk_nodes") or []
+        if top_risk_nodes:
+            story.append(Spacer(1, 8))
+            rows = [["Name", "Type", "Score"]] + [
+                [node.get("name"), node.get("type"), str(node.get("score"))] for node in top_risk_nodes
+            ]
+            table = Table(rows, colWidths=[220, 140, 140])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        story.append(PageBreak())
+
+    def _findings(self, story, styles, payload) -> None:
+        findings = payload.get("findings") or []
+        story.append(Paragraph("Findings", styles["Heading1"]))
+        if findings:
+            rows = [["Title", "Severity", "Confidence", "Category"]] + [
+                [
+                    finding.get("title", "-"),
+                    finding.get("severity", "-"),
+                    _dash(finding.get("confidence")),
+                    finding.get("category", "-"),
+                ]
+                for finding in findings
+            ]
+            table = Table(rows, colWidths=[220, 80, 80, 120])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        else:
+            story.append(Paragraph("No findings recorded.", styles["Normal"]))
+        story.append(PageBreak())
+
+    def _mitre_mapping(self, story, styles, payload) -> None:
+        mitre = payload.get("mitre_mapping") or {}
+        tactic_summary = mitre.get("tactic_summary") or {}
+        story.append(Paragraph("MITRE ATT&CK Mapping", styles["Heading1"]))
+        if tactic_summary:
+            rows = [["Tactic", "Findings"]] + [[tactic, str(count)] for tactic, count in tactic_summary.items()]
+            table = Table(rows, colWidths=[300, 200])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        else:
+            story.append(Paragraph("No MITRE ATT&CK mappings.", styles["Normal"]))
+        story.append(PageBreak())
+
+    def _owasp_mapping(self, story, styles, payload) -> None:
+        owasp = payload.get("owasp_mapping") or {}
+        category_summary = owasp.get("category_summary") or {}
+        story.append(Paragraph("OWASP Top 10 Mapping", styles["Heading1"]))
+        if category_summary:
+            rows = [["Category", "Findings"]] + [
+                [category, str(count)] for category, count in category_summary.items()
+            ]
+            table = Table(rows, colWidths=[300, 200])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+        else:
+            story.append(Paragraph("No OWASP Top 10 mappings.", styles["Normal"]))
+        story.append(PageBreak())
+
+    def _historical_analysis(self, story, styles, payload) -> None:
+        historical = payload.get("historical_analysis") or {}
+        story.append(Paragraph("Historical Analysis", styles["Heading1"]))
+        if historical.get("available"):
+            story.append(Paragraph(historical.get("summary_sentence") or "", styles["Normal"]))
+            story.append(Spacer(1, 8))
+            story.append(_key_value_table({
+                "Previous Risk": historical.get("previous_scan", {}).get("risk_score"),
+                "Current Risk": historical.get("current_scan", {}).get("risk_score"),
+                "Trend": historical.get("risk_trend", {}).get("trend"),
+                "New Findings": historical.get("new_findings_count"),
+                "Resolved Findings": historical.get("resolved_findings_count"),
+                "Persistent Findings": historical.get("persistent_findings_count"),
+            }))
+        else:
+            story.append(Paragraph("Not enough scan history for this target yet.", styles["Normal"]))
+        story.append(PageBreak())
+
+    def _recommendations(self, story, styles, payload) -> None:
+        recommendations = payload.get("recommendations") or []
+        story.append(Paragraph("Priority Recommendations", styles["Heading1"]))
+        if recommendations:
+            for index, rec in enumerate(recommendations, start=1):
+                story.append(
+                    Paragraph(f"{index}. <b>{rec.get('title', '-')}</b> - {rec.get('remediation', '-')}", styles["Normal"])
+                )
+        else:
+            story.append(Paragraph("No recommendations available.", styles["Normal"]))
+        story.append(PageBreak())
+
+    def _appendix(self, story, styles, payload) -> None:
+        story.append(Paragraph("Appendix", styles["Heading1"]))
+        story.append(_key_value_table({
+            "Report ID": payload["metadata"]["report_id"],
+            "Integrity Hash (SHA-256)": payload.get("integrity_hash"),
+            "Plugins Executed": len(payload.get("plugins") or []),
+        }))
