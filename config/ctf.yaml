@@ -14,6 +14,11 @@ progress:
   # COMPLETED. `requires_manual_evidence` stages (nothing scans for these automatically)
   # stay NOT_STARTED instead of IN_PROGRESS until real evidence exists.
   requires_manual_evidence: [privilege_escalation, flag_evidence]
+  # Ders 42 item 22: an auto-detected PrivilegeIndicator becoming Evidence is not the same
+  # as escalation actually happening - these stages need at least one Evidence item with
+  # source=USER (a human attesting they achieved it) to reach COMPLETED; auto-detected
+  # evidence alone caps them at IN_PROGRESS instead.
+  requires_user_confirmation: [privilege_escalation]
 
 evidence:
   fingerprinting: true

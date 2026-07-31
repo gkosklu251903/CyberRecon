@@ -68,6 +68,7 @@ class Report:
     vulnerabilities: Dict[str, Any] = field(default_factory=dict)
     secrets: Dict[str, Any] = field(default_factory=dict)
     ctf: Dict[str, Any] = field(default_factory=dict)
+    privilege: Dict[str, Any] = field(default_factory=dict)
     historical_analysis: Dict[str, Any] = field(default_factory=dict)
     mitre_mapping: Dict[str, Any] = field(default_factory=dict)
     owasp_mapping: Dict[str, Any] = field(default_factory=dict)
@@ -93,6 +94,7 @@ class Report:
             "vulnerabilities": self.vulnerabilities,
             "secrets": self.secrets,
             "ctf": self.ctf,
+            "privilege": self.privilege,
             "historical_analysis": self.historical_analysis,
             "mitre_mapping": self.mitre_mapping,
             "owasp_mapping": self.owasp_mapping,
@@ -157,6 +159,13 @@ class Report:
             "flag_candidates": raw_ctf.get("flag_candidates", []),
             "risk_summary": raw_ctf.get("risk_summary", {}),
         }
+        raw_privilege = report.get("privilege_analysis", {}) or {}
+        privilege = {
+            "platform": raw_privilege.get("platform"),
+            "user": raw_privilege.get("user"),
+            "summary": raw_privilege.get("summary", {}),
+            "indicators": raw_privilege.get("indicators", []),
+        }
 
         metadata = ReportMetadata(
             report_id=f"R-{datetime.now(timezone.utc):%Y}-{uuid.uuid4().hex[:6].upper()}",
@@ -203,6 +212,11 @@ class Report:
             # completion dashboard, the full Evidence timeline/chain, and a Risk Summary
             # over everything Ders 39/40/this ders' flag detector already found.
             ctf=ctf,
+            # Ders 42 items 27/28 - "Privilege Escalation Intelligence" report section.
+            # Absent from a normal web scan (`report.get("privilege_analysis")` is only
+            # ever populated by the standalone `privilege analyze` CLI command, item 23) -
+            # this stays an empty dict for every other report, rendering as "no data".
+            privilege=privilege,
             historical_analysis=_build_historical_analysis(historical),
             mitre_mapping={
                 "tactic_summary": decision_engine.get("mitre_tactic_summary", {}),

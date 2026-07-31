@@ -1,0 +1,22 @@
+{
+  "scheduled_tasks": [
+    {
+      "name": "NightlyBackup",
+      "run_as": "SYSTEM",
+      "action": "C:\\Scripts\\backup.bat",
+      "acl": [
+        {"identity": "Users", "rights": "Write"}
+      ]
+    }
+  ],
+  "registry": [
+    {
+      "key": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Installer\\AlwaysInstallElevated",
+      "value": 1
+    },
+    {
+      "key": "HKCU\\SOFTWARE\\Policies\\Microsoft\\Windows\\Installer\\AlwaysInstallElevated",
+      "value": 1
+    }
+  ]
+}

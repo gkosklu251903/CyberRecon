@@ -122,3 +122,94 @@
     steal legitimate credentials.
   references:
     - https://attack.mitre.org/techniques/T1606/
+
+# Ders 42's Privilege Escalation Intelligence engine - techniques its category-based
+# mapping (core/privilege/risk_analyzer.py) resolves against, kept local for the same
+# reason every technique above is: a scan never reaches out to attack.mitre.org.
+- id: T1548
+  name: Abuse Elevation Control Mechanism
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may circumvent mechanisms designed to control elevated privileges to gain
+    higher-level permissions.
+  references:
+    - https://attack.mitre.org/techniques/T1548/
+
+- id: T1548.001
+  name: "Abuse Elevation Control Mechanism: Setuid and Setgid"
+  tactic: Privilege Escalation
+  description: >
+    An adversary may abuse configurations where an application has the setuid or setgid
+    bits set in order to get code running in a different (and possibly more privileged)
+    user's context.
+  references:
+    - https://attack.mitre.org/techniques/T1548/001/
+
+- id: T1548.003
+  name: "Abuse Elevation Control Mechanism: Sudo and Sudo Caching"
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may perform sudo caching and/or use the suoders file to elevate
+    privileges, running commands as another user or bypassing password prompts entirely.
+  references:
+    - https://attack.mitre.org/techniques/T1548/003/
+
+- id: T1053
+  name: Scheduled Task/Job
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may abuse task scheduling functionality to facilitate initial or recurring
+    execution of malicious code, which can also be used to run a process under the context
+    of a specified account with elevated permissions.
+  references:
+    - https://attack.mitre.org/techniques/T1053/
+
+- id: T1053.003
+  name: "Scheduled Task/Job: Cron"
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may abuse the cron utility to perform task scheduling for initial or
+    recurring execution of malicious code, including a writable script referenced by a
+    root-owned cron entry.
+  references:
+    - https://attack.mitre.org/techniques/T1053/003/
+
+- id: T1053.005
+  name: "Scheduled Task/Job: Scheduled Task"
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may abuse the Windows Task Scheduler to perform task scheduling for
+    initial or recurring execution of malicious code, including a writable action
+    referenced by a task running as SYSTEM.
+  references:
+    - https://attack.mitre.org/techniques/T1053/005/
+
+- id: T1543.003
+  name: "Create or Modify System Process: Windows Service"
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may create or modify Windows services, including a writable service
+    binary or configuration, to repeatedly execute malicious payloads as part of
+    persistence or to gain SYSTEM-level execution.
+  references:
+    - https://attack.mitre.org/techniques/T1543/003/
+
+- id: T1574.010
+  name: "Hijack Execution Flow: Services File Permissions Weakness"
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may execute their own malicious payloads by hijacking a service's binary
+    or configuration file, made possible by weak file permissions that allow a
+    lower-privileged user to write to a resource a more privileged service will execute.
+  references:
+    - https://attack.mitre.org/techniques/T1574/010/
+
+- id: T1078
+  name: Valid Accounts
+  tactic: Privilege Escalation
+  description: >
+    Adversaries may obtain and abuse credentials of existing accounts, including a
+    low-privileged account's membership in a group that confers additional access, as a
+    means of gaining privileges.
+  references:
+    - https://attack.mitre.org/techniques/T1078/

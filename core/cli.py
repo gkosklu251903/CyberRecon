@@ -22,6 +22,7 @@ from core.orchestrator.scan_orchestrator import ScanOrchestrator
 from core.orchestrator.worker import Worker
 from core.passive_recon.scope_manager import ScopeConfig, ScopeManager
 from core.posture.posture_aggregator import PostureAggregator
+from core.privilege.privilege_engine import PrivilegeEngine
 from core.secrets.secret_engine import SecretIntelligenceEngine
 from core.target_loader import load_targets
 from core.vulnerability.severity_analyzer import load_vulnerability_config
@@ -1910,6 +1911,129 @@ def ctf_evidence_add(
         notes=[note] if note else None,
     )
     console.print(f"[green]Added {item.id} ({item.type}) to session {session.id}.[/green]")
+
+
+privilege_app = typer.Typer(help="Privilege Escalation Intelligence (Ders 42).")
+app.add_typer(privilege_app, name="privilege")
+
+PRIVILEGE_SEVERITY_STYLE = {"CRITICAL": "red", "HIGH": "red", "MEDIUM": "yellow", "LOW": "dim"}
+
+
+@privilege_app.command("analyze")
+def privilege_analyze(
+    target: str = typer.Option(
+        "local-system", "--target", help="Label for this analysis (e.g. a CTF box's IP/hostname)."
+    ),
+    platform: Optional[str] = typer.Option(
+        None, "--platform", help="linux or windows (default: auto-detect from evidence, or the local OS)."
+    ),
+    evidence_path: Optional[Path] = typer.Option(
+        None,
+        "--evidence",
+        help="Path to an evidence file or directory (item 25's offline mode). Default: safely "
+        "read-only analyze the machine CyberRecon is running on right now.",
+    ),
+    session_id: Optional[str] = typer.Option(
+        None, "--session", help="Attach these indicators to an existing CTF session (item 21/22)."
+    ),
+    output_format: str = typer.Option("table", "--format", help="table or json."),
+    report: Optional[str] = typer.Option(
+        None, "--report", help="Also render a report: json, html, pdf, or all (item 27/28)."
+    ),
+    report_dir: Path = typer.Option(Path("reports"), help="Directory to save the rendered report."),
+) -> None:
+    """Ders 42's Privilege Escalation Intelligence - flags configuration/permission
+    issues that commonly enable privilege escalation. Safety boundary: this command never
+    runs, escalates, or persists access on a real system; it only reads and reports."""
+    show_banner()
+    engine = PrivilegeEngine()
+
+    if evidence_path is not None:
+        if not evidence_path.exists():
+            console.print(f"[red]Evidence path not found: {evidence_path}[/red]")
+            raise typer.Exit(code=1)
+        evidence = (
+            engine.load_evidence_directory(evidence_path)
+            if evidence_path.is_dir()
+            else engine.load_evidence_file(evidence_path)
+        )
+    else:
+        evidence = engine.collect_local(platform=platform.upper() if platform else None)
+
+    resolved_platform = (platform.upper() if platform else None) or engine.detect_platform(evidence)
+    indicators = engine.analyze(target, evidence, platform=resolved_platform)
+    summary = engine.summary(indicators)
+    current_user = evidence.get("current_user", "unknown")
+
+    console.print(f"\n[bold]Platform:[/bold] {resolved_platform.title()}")
+    console.print(f"[bold]User:[/bold] {current_user}\n")
+
+    if not indicators:
+        console.print("[green]No privilege escalation indicators found in the collected evidence.[/green]")
+    else:
+        table = Table(title="Indicators")
+        table.add_column("Severity")
+        table.add_column("Category")
+        table.add_column("Title")
+        table.add_column("Confidence")
+        table.add_column("Risk")
+        for indicator in indicators:
+            style = PRIVILEGE_SEVERITY_STYLE.get(indicator.severity, "white")
+            table.add_row(
+                f"[{style}]{indicator.severity}[/{style}]",
+                indicator.category,
+                indicator.title,
+                indicator.confidence_label,
+                str(indicator.risk_score),
+            )
+        console.print(table)
+        console.print(f"\n[bold]Total Indicators:[/bold] {summary['total']}")
+        console.print(f"[bold]Risk:[/bold] {summary['overall_risk']}")
+
+    if session_id:
+        ctf_engine = CTFEngine()
+        session = ctf_engine.session_manager.load(session_id)
+        if session is None:
+            console.print(f"[red]No CTF session found with id {session_id!r}.[/red]")
+            raise typer.Exit(code=1)
+        ctf_engine.build_session(
+            session.target, session_id=session_id, privilege_indicators=[indicator.to_dict() for indicator in indicators]
+        )
+        console.print(f"\n[dim]Attached {len(indicators)} indicator(s) to session {session_id}.[/dim]")
+
+    privilege_payload = {
+        "platform": resolved_platform,
+        "user": current_user,
+        "summary": summary,
+        "indicators": [indicator.to_dict() for indicator in indicators],
+    }
+
+    if output_format == "json":
+        console.print_json(json.dumps({"privilege_analysis": privilege_payload}, ensure_ascii=False))
+
+    if report:
+        formats = list(REPORT_RENDERERS) if report == "all" else [report]
+        unknown = [fmt for fmt in formats if fmt not in REPORT_RENDERERS]
+        if unknown:
+            console.print(f"[red]Unknown format(s): {', '.join(unknown)}. Use json, html, pdf, or all.[/red]")
+            raise typer.Exit(code=1)
+
+        minimal_report = {
+            "target": target,
+            "url": target,
+            "http": {},
+            "decision_engine": {},
+            "security_posture": {},
+            "privilege_analysis": privilege_payload,
+        }
+        model = Report.from_scan_report(minimal_report)
+        report_dir.mkdir(parents=True, exist_ok=True)
+        base_name = f"privilege_{_next_scan_number(report_dir):03d}"
+        for fmt in formats:
+            renderer = REPORT_RENDERERS[fmt]()
+            output_path = report_dir / f"{base_name}.{renderer.extension}"
+            renderer.save(model, output_path)
+            console.print(f"[green]{fmt.upper()} report saved to {output_path}[/green]")
 
 
 @app.command()

@@ -1,0 +1,125 @@
+# Privilege Escalation Intelligence (Ders 42).
+#
+# core/privilege/ turns already-collected system evidence (a local read-only collector,
+# or an --evidence file for offline/unit-test use, item 25) into classified, scored
+# PrivilegeIndicators - every threshold below is config so detection/scoring behavior can
+# change without touching Python, same convention every prior ders' YAML already uses.
+# Safety boundary: nothing in this module runs, escalates, or persists access on a real
+# system - it only reads and reports.
+
+enabled: true
+
+analyzers:
+  users: true
+  groups: true
+  permissions: true
+  sudo: true
+  suid: true
+  capabilities: true
+  services: true
+  scheduled_tasks: true
+
+# Item 7's high-privilege groups - membership alone (without any further evidence) is
+# still worth flagging, since each of these commonly leads to root/SYSTEM in default
+# configurations (e.g. `docker`/`lxd` group members can mount the host filesystem).
+high_privilege_groups:
+  linux: [sudo, wheel, admin, docker, lxd, disk, root]
+  windows: [Administrators, "Remote Desktop Users", "Backup Operators", "Server Operators"]
+
+# Item 8's sudo analysis. `full_access_patterns` match a sudoers line granting broad
+# access; `risky_binaries` is a small GTFOBins-style list of binaries well known to grant
+# a shell or arbitrary file write when invoked via sudo - matched only against what
+# `sudo -l` already reports the user CAN run, never executed by CyberRecon.
+sudo:
+  full_access_patterns: ["(ALL) ALL", "(ALL : ALL) ALL", "NOPASSWD: ALL"]
+  risky_binaries:
+    [vim, vi, nano, less, more, find, awk, python, python3, perl, ruby, php, tar, zip,
+     man, git, nmap, docker, systemctl, journalctl, env]
+
+# Item 9's SUID/SGID analysis. `expected_binaries` are SUID/SGID by default on most Linux
+# distributions and are low-interest on their own (item 9's rule: "SUID found ≠
+# privilege escalation confirmed"); `risky_binaries` reuses sudo's own GTFOBins-style
+# list - the same binary is dangerous for the same reason whether reached via sudo or a
+# SUID bit.
+suid:
+  expected_binaries:
+    [/usr/bin/passwd, /usr/bin/sudo, /usr/bin/su, /usr/bin/mount, /usr/bin/umount,
+     /usr/bin/newgrp, /usr/bin/chsh, /usr/bin/chfn, /usr/bin/gpasswd, /usr/bin/pkexec,
+     /usr/bin/fusermount, /usr/bin/fusermount3]
+  risky_binaries:
+    [find, vim, vi, nano, less, more, awk, python, python3, perl, ruby, php, tar, zip,
+     cp, nmap, env]
+
+# Item 10's Linux capabilities analysis - capabilities that are near-equivalent to full
+# root on the binary that carries them.
+risky_capabilities:
+  [cap_setuid, cap_setgid, cap_sys_admin, cap_dac_override, cap_dac_read_search,
+   cap_sys_ptrace, cap_net_raw, cap_sys_module]
+
+# Item 11's writable-resource analysis - paths whose write access alone is worth flagging
+# (feeds `sensitive` on core/privilege/permission_analyzer.NormalizedPermission), even
+# before checking who actually has it.
+sensitive_paths:
+  linux:
+    [/etc/passwd, /etc/shadow, /etc/sudoers, /etc/sudoers.d, /etc/crontab, /etc/cron.d,
+     /etc/cron.daily, /etc/cron.hourly, /etc/systemd/system, /etc/pam.d, /root]
+  windows:
+    ["C:\\Windows\\System32", "C:\\Program Files", "C:\\Program Files (x86)",
+     "C:\\Windows\\System32\\Tasks", "C:\\Windows\\System32\\config"]
+
+# Item 12's service analysis - execution contexts considered "elevated" for
+# core/privilege/service_analyzer.py's writable-binary-under-privileged-service check.
+elevated_contexts:
+  linux: [root]
+  windows: [SYSTEM, LocalSystem, "NT AUTHORITY\\SYSTEM", Administrator, Administrators]
+
+# Item 17's three-tier confidence model.
+confidence:
+  direct_evidence_and_known_risk: 0.90
+  direct_evidence_only: 0.65
+  inferred_evidence: 0.35
+  confidence_bands:
+    - {min: 0.75, label: "HIGH"}
+    - {min: 0.45, label: "MEDIUM"}
+    - {min: 0.0, label: "LOW"}
+
+# Item 17/18's category -> base severity, independent of confidence (item 18's explicit
+# rule - "Potential critical misconfiguration" can be Severity CRITICAL / Confidence LOW
+# at the same time). A LOW-confidence indicator is downgraded one severity tier, the same
+# rule config/secrets.yaml already applies.
+severity_by_category:
+  SUDO: "HIGH"
+  SUID: "MEDIUM"
+  CAPABILITY: "HIGH"
+  SERVICE: "HIGH"
+  SCHEDULED_TASK: "HIGH"
+  CRON: "HIGH"
+  PERMISSION: "MEDIUM"
+  FILESYSTEM: "MEDIUM"
+  CONFIGURATION: "MEDIUM"
+  CREDENTIAL: "CRITICAL"
+  USER: "LOW"
+  GROUP: "MEDIUM"
+severity_downgrade_on_low_confidence: true
+
+# Item 19's Risk = Severity + Confidence + Asset Criticality + Exposure, weighted so the
+# four add up to 100 - same convention config/secrets.yaml's risk_weights already use.
+# `default_exposure`/`default_criticality` are used when the caller has no real
+# Ders 38 AttackSurface for "the machine you have a foothold on" (item 19's own worked
+# example uses a MEDIUM exposure baseline).
+risk:
+  minimum_confidence: 0.60
+  weights: {severity: 35, confidence: 25, criticality: 20, exposure: 20}
+  bands:
+    - {min: 80, priority: "CRITICAL"}
+    - {min: 60, priority: "HIGH"}
+    - {min: 35, priority: "MEDIUM"}
+    - {min: 0, priority: "LOW"}
+  default_exposure: 60
+  default_criticality: 60
+
+mitre:
+  enabled: true
+
+evidence:
+  persist: true

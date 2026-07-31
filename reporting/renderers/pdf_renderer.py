@@ -57,6 +57,7 @@ class PDFRenderer(BaseRenderer):
         self._risk_analysis(story, styles, payload)
         self._attack_surface(story, styles, payload)
         self._ctf_progress(story, styles, payload)
+        self._privilege_escalation(story, styles, payload)
         self._findings(story, styles, payload)
         self._mitre_mapping(story, styles, payload)
         self._owasp_mapping(story, styles, payload)
@@ -203,6 +204,60 @@ class PDFRenderer(BaseRenderer):
             table = Table(rows, colWidths=[200, 200])
             table.setStyle(TABLE_STYLE)
             story.append(table)
+        story.append(PageBreak())
+
+    def _privilege_escalation(self, story, styles, payload) -> None:
+        """Ders 42 item 28's "Privilege Escalation Intelligence" section - platform/user,
+        severity breakdown, and the highest-risk indicators. Skipped entirely for a
+        normal web-scan report (`privilege` is only ever populated by the standalone
+        `privilege analyze` CLI command)."""
+        privilege = payload.get("privilege") or {}
+        indicators = privilege.get("indicators") or []
+        if not indicators:
+            return
+
+        story.append(Paragraph("Privilege Escalation Intelligence", styles["Heading1"]))
+        story.append(
+            _key_value_table(
+                {
+                    "Platform": privilege.get("platform"),
+                    "User": privilege.get("user"),
+                    "Indicators": len(indicators),
+                }
+            )
+        )
+
+        by_severity = (privilege.get("summary") or {}).get("by_severity") or {}
+        if by_severity:
+            story.append(Spacer(1, 8))
+            rows = [["Severity", "Count"]] + [[level, str(count)] for level, count in by_severity.items()]
+            table = Table(rows, colWidths=[200, 200])
+            table.setStyle(TABLE_STYLE)
+            story.append(table)
+
+        story.append(Spacer(1, 8))
+        story.append(Paragraph("Top Indicators", styles["Heading2"]))
+        rows = [["Category", "Title", "Severity", "Confidence", "Risk"]] + [
+            [
+                indicator.get("category", "-"),
+                indicator.get("title", "-"),
+                indicator.get("severity", "-"),
+                indicator.get("confidence_label", "-"),
+                str(indicator.get("risk_score", "-")),
+            ]
+            for indicator in indicators[:10]
+        ]
+        table = Table(rows, colWidths=[80, 220, 70, 80, 50])
+        table.setStyle(TABLE_STYLE)
+        story.append(table)
+        story.append(Spacer(1, 8))
+        story.append(
+            Paragraph(
+                "Every indicator above is a POTENTIAL configuration/permission finding, not a confirmed "
+                "privilege escalation - CyberRecon reports what it observed, it does not run or confirm an exploit.",
+                styles["Normal"],
+            )
+        )
         story.append(PageBreak())
 
     def _findings(self, story, styles, payload) -> None:

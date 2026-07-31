@@ -1,0 +1,22 @@
+{
+  "services": [
+    {
+      "name": "backup-agent",
+      "user": "root",
+      "status": "running",
+      "path": "/opt/agent/run.sh",
+      "owner": "root",
+      "group": "root",
+      "mode": "0666"
+    },
+    {
+      "name": "ssh",
+      "user": "root",
+      "status": "running",
+      "path": "/usr/sbin/sshd",
+      "owner": "root",
+      "group": "root",
+      "mode": "0755"
+    }
+  ]
+}

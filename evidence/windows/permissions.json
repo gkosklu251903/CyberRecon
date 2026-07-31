@@ -1,0 +1,11 @@
+{
+  "permissions": [
+    {
+      "path": "C:\\Program Files\\CustomApp\\service.exe",
+      "owner": "Administrators",
+      "acl": [
+        {"identity": "Everyone", "rights": "FullControl"}
+      ]
+    }
+  ]
+}

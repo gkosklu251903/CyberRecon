@@ -95,6 +95,7 @@ class CTFEngine:
         secret_intelligence: Optional[Dict[str, Any]] = None,
         vulnerability_matches: Optional[List[Dict[str, Any]]] = None,
         flag_candidates: Optional[List[Dict[str, Any]]] = None,
+        privilege_indicators: Optional[List[Dict[str, Any]]] = None,
         session_id: Optional[str] = None,
         target_url: str = "",
     ) -> CTFSession:
@@ -104,15 +105,19 @@ class CTFEngine:
         nothing a previous scan found is lost just because a rescan didn't happen to
         re-detect it (item 25's "yesterday 66%, today continue", not "restart at 0%").
         `target_url` (the exact scheme/port CyberRecon actually scanned) is only stored
-        on a brand-new session - resuming keeps whichever URL the session already has."""
+        on a brand-new session - resuming keeps whichever URL the session already has.
+        `privilege_indicators` (Ders 42) are already-dict-shaped PrivilegeIndicators -
+        each becomes one PRIVILEGE_ESCALATION Evidence item (item 21), but the stage only
+        reaches COMPLETED once a human adds USER-sourced confirmation (item 22)."""
         new_evidence = self.evidence_manager.build(
             target,
             attack_surface=attack_surface,
             secret_intelligence=secret_intelligence,
             vulnerability_matches=vulnerability_matches,
             flag_candidates=flag_candidates,
+            privilege_indicators=privilege_indicators,
         )
-        new_findings = self._findings(secret_intelligence, vulnerability_matches, flag_candidates)
+        new_findings = self._findings(secret_intelligence, vulnerability_matches, flag_candidates, privilege_indicators)
 
         session = self.session_manager.load(session_id) if session_id else None
         if session is None:
@@ -132,9 +137,17 @@ class CTFEngine:
         merged: List[Dict[str, Any]] = []
         seen = set()
         for finding in existing + new:
+            # A content-stable identity, never the finding's own "id"/"PI-00N" field -
+            # those are reassigned fresh on every analyze() call, so using them here
+            # would treat the *same* underlying indicator/secret/CVE found again on a
+            # resume as a brand new one instead of merging it (item 25's resume rule).
             key = (
                 finding.get("finding_type"),
-                finding.get("cve_id") or finding.get("fingerprint") or finding.get("masked_value") or finding.get("location"),
+                finding.get("cve_id")
+                or finding.get("fingerprint")
+                or finding.get("masked_value")
+                or finding.get("description")
+                or finding.get("location"),
             )
             if key in seen:
                 continue
@@ -196,6 +209,7 @@ class CTFEngine:
         secret_intelligence: Optional[Dict[str, Any]],
         vulnerability_matches: Optional[List[Dict[str, Any]]],
         flag_candidates: Optional[List[Dict[str, Any]]],
+        privilege_indicators: Optional[List[Dict[str, Any]]] = None,
     ) -> List[Dict[str, Any]]:
         findings: List[Dict[str, Any]] = []
         for secret in (secret_intelligence or {}).get("secrets", []):
@@ -204,4 +218,6 @@ class CTFEngine:
             findings.append({"finding_type": "VULNERABILITY", **match})
         for flag in flag_candidates or []:
             findings.append({"finding_type": "FLAG", **flag})
+        for indicator in privilege_indicators or []:
+            findings.append({"finding_type": "PRIVILEGE_ESCALATION", **indicator})
         return findings

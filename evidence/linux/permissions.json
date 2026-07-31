@@ -1,0 +1,13 @@
+{
+  "suid_files": [
+    {"path": "/usr/bin/passwd", "owner": "root", "group": "root", "mode": "4755"},
+    {"path": "/usr/bin/find", "owner": "root", "group": "root", "mode": "4755"}
+  ],
+  "capabilities": [
+    {"path": "/usr/bin/python3.9", "capabilities": ["cap_setuid+ep"]}
+  ],
+  "writable_paths": [
+    {"path": "/etc/cron.d", "owner": "root", "group": "root", "mode": "0777"},
+    {"path": "/home/student/notes.txt", "owner": "student", "group": "student", "mode": "0644"}
+  ]
+}

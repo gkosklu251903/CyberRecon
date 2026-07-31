@@ -1,0 +1,22 @@
+{
+  "services": [
+    {
+      "name": "CustomSvc",
+      "user": "LocalSystem",
+      "status": "running",
+      "path": "C:\\Program Files\\CustomApp\\service.exe",
+      "acl": [
+        {"identity": "Everyone", "rights": "Modify"}
+      ]
+    },
+    {
+      "name": "Spooler",
+      "user": "LocalSystem",
+      "status": "running",
+      "path": "C:\\Windows\\System32\\spoolsv.exe",
+      "acl": [
+        {"identity": "Administrators", "rights": "FullControl"}
+      ]
+    }
+  ]
+}

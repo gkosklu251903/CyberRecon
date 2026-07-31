@@ -1,0 +1,13 @@
+{
+  "cron": [
+    {
+      "schedule": "*/5 * * * *",
+      "user": "root",
+      "command": "/opt/scripts/backup.sh",
+      "path": "/opt/scripts/backup.sh",
+      "owner": "root",
+      "group": "student",
+      "mode": "0664"
+    }
+  ]
+}

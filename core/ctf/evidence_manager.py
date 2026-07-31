@@ -14,11 +14,13 @@ from models.evidence import (
     ENDPOINT,
     FLAG,
     PORT,
+    PRIVILEGE_ESCALATION,
     RECON,
     SECRET,
     SERVICE,
     SOURCE_ATTACK_SURFACE_ENGINE,
     SOURCE_FLAG_DETECTOR,
+    SOURCE_PRIVILEGE_ENGINE,
     SOURCE_SECRET_ENGINE,
     SOURCE_VULNERABILITY_ENGINE,
     TECHNOLOGY,
@@ -79,6 +81,7 @@ class EvidenceManager:
         secret_intelligence: Optional[Dict[str, Any]] = None,
         vulnerability_matches: Optional[List[Dict[str, Any]]] = None,
         flag_candidates: Optional[List[Dict[str, Any]]] = None,
+        privilege_indicators: Optional[List[Dict[str, Any]]] = None,
         now: Optional[str] = None,
     ) -> List[Evidence]:
         timestamp = now or utc_now_iso()
@@ -102,6 +105,7 @@ class EvidenceManager:
         raw.extend(self._from_secret_intelligence(target, secret_intelligence or {}, timestamp))
         raw.extend(self._from_vulnerability_matches(target, vulnerability_matches or [], timestamp))
         raw.extend(self._from_flag_candidates(target, flag_candidates or [], timestamp))
+        raw.extend(self._from_privilege_indicators(target, privilege_indicators or [], timestamp))
 
         for item in raw:
             if self.fingerprinting_enabled:
@@ -239,6 +243,35 @@ class EvidenceManager:
                 metadata={"pattern": flag.get("pattern")},
             )
             for flag in flag_candidates
+        ]
+
+    def _from_privilege_indicators(
+        self, target: str, privilege_indicators: List[Dict[str, Any]], timestamp: str
+    ) -> List[Evidence]:
+        """Ders 42 item 21's Evidence Chain integration - one PRIVILEGE_ESCALATION
+        Evidence item per PrivilegeIndicator. The indicator's own `evidence` list (item
+        4's "Current user: X" / "Member of group: Y" facts) is carried into `metadata`
+        rather than becoming separate USER/GROUP/PERMISSION Evidence nodes - Ders 41's
+        Evidence type vocabulary is closed to 12 types and doesn't include those, so this
+        is how "why is this risky" (item 21) is answered without changing it."""
+        return [
+            Evidence(
+                id="",
+                type=PRIVILEGE_ESCALATION,
+                source=indicator.get("source") or SOURCE_PRIVILEGE_ENGINE,
+                location=indicator.get("id", "unknown"),
+                description=indicator.get("title", "Potential privilege escalation indicator"),
+                confidence=indicator.get("confidence", 0.0),
+                related_asset=indicator.get("target") or target,
+                timestamp=timestamp,
+                metadata={
+                    "category": indicator.get("category"),
+                    "severity": indicator.get("severity"),
+                    "evidence_trail": indicator.get("evidence", []),
+                    "mitre_techniques": indicator.get("mitre_techniques", []),
+                },
+            )
+            for indicator in privilege_indicators
         ]
 
     def _fingerprint(self, evidence: Evidence) -> str:

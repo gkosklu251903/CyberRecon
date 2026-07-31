@@ -1,0 +1,11 @@
+{
+  "current_user": "student",
+  "groups": ["student", "developers", "docker"],
+  "sudo": {
+    "entries": [
+      "(ALL) NOPASSWD: /usr/bin/vim",
+      "(ALL) ALL"
+    ],
+    "raw": "Matching Defaults entries for student on lab:\n    env_reset, mail_badpass\n\nUser student may run the following commands on lab:\n    (ALL) NOPASSWD: /usr/bin/vim\n    (ALL) ALL"
+  }
+}
