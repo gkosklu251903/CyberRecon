@@ -1,0 +1,58 @@
+# REST API & Web Dashboard Backend (Ders 47).
+#
+# dashboard/ is the existing FastAPI app (already wired to `python cyberrecon.py
+# dashboard`/`api start`, already serving the Jinja2 UI + scan API) - this file adds
+# item 19's YAML-driven settings: host/port, JWT/API-key auth, and the docs toggle. Same
+# resilience convention every prior ders' YAML already uses: everything below is a
+# threshold/toggle, and a missing file/key degrades to the Python defaults in
+# dashboard/config.py rather than raising.
+#
+# SECURITY: the `secret_key` and every seed user's password below are development
+# defaults ("changeme") committed to this repo on purpose, the same way a fresh
+# Django/Rails project ships an obviously-fake default secret - they exist so the API
+# works out of the box, not so they're used in production. Override `secret_key` via the
+# CYBERRECON_JWT_SECRET environment variable and replace/rotate every seed user's
+# password before exposing this API beyond localhost.
+
+api:
+  host: 0.0.0.0
+  port: 8000
+
+security:
+  jwt:
+    enabled: true
+    # Overridden by the CYBERRECON_JWT_SECRET env var if set - see dashboard/config.py.
+    secret_key: "changeme-dev-secret-do-not-use-in-production"
+    algorithm: HS256
+    access_token_expire_minutes: 60
+
+  # Item 4's optional API Key path - an alternative to a JWT Bearer token for
+  # machine-to-machine callers (e.g. a CI pipeline). Disabled by default; each key maps
+  # to the role it authenticates as.
+  api_keys:
+    enabled: false
+    keys: []
+    # keys:
+    #   - key: "changeme-api-key"
+    #     role: ANALYST
+
+  # Item 4's ADMIN/ANALYST/VIEWER roles (dashboard/security/roles.py). Seed users for a
+  # fresh install - `password_hash` is PBKDF2-HMAC-SHA256 (dashboard/security/
+  # passwords.py), never a plaintext password. Every seed password below is "changeme".
+  users:
+    - username: admin
+      role: ADMIN
+      password_hash: "pbkdf2_sha256$260000$b27ab5c900f4d956d80fa15cf3b05875$584a5180e878c069dafc054adce29e86b70eef83be9a8f71f46430ca4092d86d"
+    - username: analyst
+      role: ANALYST
+      password_hash: "pbkdf2_sha256$260000$385b8803962d9608b4d7945dc7a28771$4ad7380148a33a8de6ab5de6976e646c4e78de7308f521dc843e2db8089a5ca6"
+    - username: viewer
+      role: VIEWER
+      password_hash: "pbkdf2_sha256$260000$1624e35ad62cdbf4e2a6032558ca0ef6$38ac3b56e0ffef76566a128753083d04b0193eee35f11f4d0baebe103847091d"
+
+docs:
+  enabled: true
+
+# Item 14's request logging toggle (dashboard/middleware.py).
+logging:
+  enabled: true

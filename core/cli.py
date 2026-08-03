@@ -2605,3 +2605,28 @@ def dashboard(
     from dashboard.app import run as run_dashboard
 
     run_dashboard(host=host, port=port, reload=reload)
+
+
+api_app = typer.Typer(help="REST API & Web Dashboard Backend (Ders 47).")
+app.add_typer(api_app, name="api")
+
+
+@api_app.command("start")
+def api_start(
+    host: Optional[str] = typer.Option(None, help="Interface to bind to (default: config/api.yaml's `api.host`)."),
+    port: Optional[int] = typer.Option(None, help="Port to serve on (default: config/api.yaml's `api.port`)."),
+    reload: bool = typer.Option(False, help="Auto-reload on source changes (development only)."),
+) -> None:
+    """Item 21's `python main.py api start` - the same FastAPI app the `dashboard`
+    command launches (REST API + Web Dashboard UI are one process, item 22), just the
+    API-first entry point a headless deployment would use, defaulting host/port from
+    config/api.yaml instead of hardcoded flags."""
+    show_banner()
+    from dashboard.app import run as run_dashboard
+    from dashboard.config import DEFAULT_HOST, DEFAULT_PORT, load_api_config
+
+    config = load_api_config()
+    resolved_host = host or config.get("api", {}).get("host", DEFAULT_HOST)
+    resolved_port = port or config.get("api", {}).get("port", DEFAULT_PORT)
+    console.print(f"[dim]Starting CyberRecon API on http://{resolved_host}:{resolved_port} (docs at /docs)[/dim]")
+    run_dashboard(host=resolved_host, port=resolved_port, reload=reload)
