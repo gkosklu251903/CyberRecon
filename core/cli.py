@@ -14,6 +14,8 @@ from core.config_loader import AppConfig, available_profiles, load_config
 from core.ctf.ctf_engine import CTFEngine
 from core.ctf.evidence_manager import EvidenceManager
 from core.decision.action_planner import ActionPlanner
+from core.distributed.coordinator import Coordinator, load_distributed_config
+from core.distributed.worker import WorkerNode
 from core.decision.decision_context import DecisionContext
 from core.decision.decision_engine import DecisionEngine, load_decisions, save_decisions
 from core.decision.explanation_engine import ExplanationEngine
@@ -2441,6 +2443,148 @@ def workflow_cancel(
     else:
         console.print(f"[red]No workflow checkpoint found for {resolved_target!r}; nothing to cancel.[/red]")
         raise typer.Exit(code=1)
+
+
+cluster_app = typer.Typer(help="Distributed Scan Engine - multi-worker cluster coordination (Ders 46).")
+app.add_typer(cluster_app, name="cluster")
+
+CLUSTER_STATE_PATH = Path("data") / "distributed" / "last_run.json"
+
+
+def _save_cluster_snapshot(cluster: Dict[str, Any], result: Dict[str, Any]) -> None:
+    CLUSTER_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"cluster": cluster, "result": result}
+    with CLUSTER_STATE_PATH.open("w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2, ensure_ascii=False, default=str)
+
+
+def _print_cluster_dashboard(cluster: Dict[str, Any]) -> None:
+    """Item 13/14's Cluster State dashboard."""
+    console.print(Panel("CyberRecon Cluster", title="Distributed Scan Engine"))
+    table = Table()
+    table.add_column("Workers")
+    table.add_column("Online")
+    table.add_column("Offline")
+    table.add_column("Tasks")
+    table.add_column("Pending")
+    table.add_column("Running")
+    table.add_column("Completed")
+    table.add_column("Failed")
+    table.add_row(
+        str(cluster.get("workers", 0)),
+        f"[green]{cluster.get('online', 0)}[/green]",
+        f"[red]{cluster.get('offline', 0)}[/red]" if cluster.get("offline") else "0",
+        str(cluster.get("tasks", 0)),
+        str(cluster.get("pending_tasks", 0)),
+        str(cluster.get("running_tasks", 0)),
+        str(cluster.get("completed_tasks", 0)),
+        str(cluster.get("failed_tasks", 0)),
+    )
+    console.print(table)
+
+
+@cluster_app.command("coordinator")
+def cluster_coordinator(
+    targets: list[str] = typer.Argument(..., help="One or more targets to scan across the cluster."),
+    workers: int = typer.Option(0, "--workers", help="Worker node count (default: config/distributed.yaml's `workers`)."),
+    module: str = typer.Option("scan", help="Label recorded on each Task (informational today)."),
+    timeout: float = typer.Option(300.0, "--timeout", help="Max seconds to wait for the whole cluster run."),
+    output_format: str = typer.Option("table", "--format", help="table or json."),
+) -> None:
+    """Ders 46's Distributed Scan Engine - starts a Coordinator plus N in-process
+    worker nodes (today's transport - see core/distributed/protocol.py; a real network
+    transport is future work), submits every target as a Task, and dispatches/retries/
+    aggregates until the whole cluster run completes. Only ever coordinates the existing
+    safe scan pipeline: no exploitation, no privilege escalation."""
+    show_banner()
+    config = load_distributed_config()
+    if not config.get("enabled", True):
+        console.print("[red]Distributed scanning is disabled in config/distributed.yaml.[/red]")
+        raise typer.Exit(code=1)
+
+    worker_count = workers or config.get("workers", 4)
+    max_concurrent = config.get("max_concurrent_tasks_per_worker", 1)
+    heartbeat_interval = config.get("heartbeat", 10)
+    app_config = load_config()
+
+    def _scan_fn(target: Target) -> Dict[str, Any]:
+        # A fresh Scanner per call (rather than one shared instance) so concurrent
+        # worker threads never share Scanner's own mutable state.
+        return Scanner(app_config).scan(target.url)
+
+    coordinator = Coordinator(config=config)
+    for index in range(worker_count):
+        coordinator.register_worker(
+            WorkerNode(
+                scan_fn=_scan_fn,
+                node_id=f"worker-{index + 1}",
+                max_concurrent_tasks=max_concurrent,
+                heartbeat_interval_seconds=heartbeat_interval,
+            )
+        )
+
+    try:
+        tasks, rejected = coordinator.submit(list(targets), module=module)
+        for entry in rejected:
+            console.print(f"[yellow]Skipping {entry['target']!r}: {entry['reason']}[/yellow]")
+        if not tasks:
+            console.print("[red]No valid targets to scan.[/red]")
+            raise typer.Exit(code=1)
+
+        console.print(f"\n[bold]Cluster:[/bold] {worker_count} worker(s), {len(tasks)} task(s)\n")
+        result = coordinator.run_to_completion(timeout=timeout)
+        cluster = coordinator.state().to_dict()
+    finally:
+        coordinator.shutdown()
+
+    _print_cluster_dashboard(cluster)
+    console.print(f"\n[bold]Completed:[/bold] {result['completed']}  [bold]Failed:[/bold] {result['failed']}")
+    _save_cluster_snapshot(cluster, result)
+
+    if output_format == "json":
+        console.print_json(json.dumps({"cluster": cluster, "result": result}, ensure_ascii=False))
+
+    if result["failed"] and not result["completed"]:
+        raise typer.Exit(code=1)
+
+
+@cluster_app.command("worker")
+def cluster_worker() -> None:
+    """Item 14's `cluster worker`. Standalone worker *processes* need a network
+    transport between them and a separate coordinator process - that's explicit future
+    work (item 20's "REST API tabanlı worker" / Docker / Kubernetes). Today's cluster is
+    entirely in-process: `cluster coordinator <target> --workers N` already starts N
+    worker threads itself."""
+    show_banner()
+    console.print(
+        Panel(
+            "Standalone worker processes need a network transport (REST/queue) to a "
+            "separate coordinator process - that's planned future work (Ders 46 item 20).\n\n"
+            "For now, run a full in-process cluster with:\n"
+            "  cluster coordinator <target> [--workers N]\n"
+            "which starts its own worker threads inside the same process.",
+            title="Not Yet Available",
+        )
+    )
+
+
+@cluster_app.command("status")
+def cluster_status(output_format: str = typer.Option("table", "--format", help="table or json.")) -> None:
+    """Item 13/17 - shows the last `cluster coordinator` run's final cluster state."""
+    show_banner()
+    if not CLUSTER_STATE_PATH.exists():
+        console.print("[red]No cluster run recorded yet. Run 'cluster coordinator <target>' first.[/red]")
+        raise typer.Exit(code=1)
+
+    with CLUSTER_STATE_PATH.open("r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+
+    _print_cluster_dashboard(payload.get("cluster", {}))
+    result = payload.get("result", {})
+    console.print(f"\n[bold]Completed:[/bold] {result.get('completed', 0)}  [bold]Failed:[/bold] {result.get('failed', 0)}")
+
+    if output_format == "json":
+        console.print_json(json.dumps(payload, ensure_ascii=False))
 
 
 @app.command()

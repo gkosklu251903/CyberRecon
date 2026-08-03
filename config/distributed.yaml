@@ -1,0 +1,40 @@
+# Distributed Scan Engine (Ders 46).
+#
+# core/distributed/ coordinates the *existing* safe analysis pipeline (whatever
+# scanners/scanner.Scanner already does for one target) across more than one worker.
+# Today's transport is in-process (a worker "node" runs on its own background thread
+# inside the same Python process as the Coordinator - see core/distributed/protocol.py);
+# a real network transport (REST, a message queue, Docker/Kubernetes-distributed
+# workers) is explicit future work (item 20), addable later without touching this
+# config's shape or core/distributed/coordinator.py's public API. Same resilience
+# convention every prior ders' YAML already uses: everything below is a threshold/
+# toggle, and a missing file/key degrades to the Python defaults in
+# core/distributed/coordinator.load_distributed_config rather than raising.
+
+distributed:
+  enabled: true
+
+  # Item 14/19's default worker-node count for `cluster coordinator` when --workers
+  # isn't passed explicitly.
+  workers: 4
+
+  # Item 10 - how often (seconds) a worker sends a heartbeat, and how long the
+  # Coordinator waits without one before marking that worker OFFLINE.
+  heartbeat: 10
+  heartbeat_timeout: 30
+
+  # Item 11 - a task that fails is retried on a *different* worker (scheduler.py's
+  # `exclude` set) up to `attempts` times before being recorded as permanently FAILED.
+  retry:
+    enabled: true
+    attempts: 2
+
+  # Item 12 - how the Scheduler picks which online worker gets the next task.
+  # "least_loaded": the worker with the fewest currently-running tasks relative to its
+  # own capacity. "round_robin": cycle through online workers in turn.
+  scheduler:
+    strategy: least_loaded
+
+  # Item 5 - how many tasks a single worker node runs concurrently (its own thread
+  # pool, distinct from `workers` above, which is how many *nodes* to start).
+  max_concurrent_tasks_per_worker: 1
