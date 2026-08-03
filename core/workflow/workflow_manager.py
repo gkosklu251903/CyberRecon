@@ -6,6 +6,7 @@ restoring one from a checkpoint, item 8), wiring the event bus to the logger (it
 persisting a checkpoint after every step transition, and the cross-process cancel
 sentinel (item 12/13) `workflow cancel` writes and a running `workflow run` polls.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,11 +20,17 @@ import yaml
 
 from core.workflow.workflow_context import WorkflowContext
 from core.workflow.workflow_engine import WorkflowEngine
-from core.workflow.workflow_events import EventBus, WorkflowEvent
+from core.workflow.workflow_events import EventBus
 from core.workflow.workflow_executor import WorkflowExecutor
 from core.workflow.workflow_logger import WorkflowLogger
 from core.workflow.workflow_scheduler import load_step_definitions
-from core.workflow.workflow_state import STATUS_NOT_STARTED, STATUS_RUNNING, StepState, WorkflowState, utc_now_iso
+from core.workflow.workflow_state import (
+    STATUS_NOT_STARTED,
+    STATUS_RUNNING,
+    StepState,
+    WorkflowState,
+    utc_now_iso,
+)
 from core.workflow.workflow_validator import ValidationIssue, WorkflowValidator
 
 WORKFLOW_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "workflow.yaml"
@@ -192,7 +199,9 @@ class WorkflowManager(object):
         }
         return WorkflowState(workflow_id=workflow_id, target=target, steps=steps)
 
-    def _prepare_run(self, target: str, configuration: Dict[str, Any], resume: bool) -> Tuple[WorkflowState, WorkflowContext]:
+    def _prepare_run(
+        self, target: str, configuration: Dict[str, Any], resume: bool
+    ) -> Tuple[WorkflowState, WorkflowContext]:
         checkpoint = self.load_checkpoint(target) if resume else None
         if checkpoint is not None:
             state = WorkflowState.from_dict(checkpoint["state"])
@@ -237,7 +246,9 @@ class WorkflowManager(object):
         plugin_manager = self._resolve_plugin_manager()
         executor = self._executor or WorkflowExecutor(self.config, plugin_manager=plugin_manager)
 
-        self._safe_run_hook(plugin_manager, "on_workflow_started", {"workflow_id": state.workflow_id, "target": target})
+        self._safe_run_hook(
+            plugin_manager, "on_workflow_started", {"workflow_id": state.workflow_id, "target": target}
+        )
 
         engine = WorkflowEngine(
             config=self.config,
@@ -256,7 +267,12 @@ class WorkflowManager(object):
         self._safe_run_hook(
             plugin_manager,
             "on_workflow_finished",
-            {"workflow_id": state.workflow_id, "target": target, "status": state.status, "summary": state.summary()},
+            {
+                "workflow_id": state.workflow_id,
+                "target": target,
+                "status": state.status,
+                "summary": state.summary(),
+            },
         )
 
         return state, context

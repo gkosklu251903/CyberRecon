@@ -12,6 +12,7 @@ by downloading every report; everything else models.evidence.Evidence.to_dict() 
 (source, location, description, related_asset, timestamp, fingerprint, status, notes,
 tags) lives in `details` unchanged, so no fidelity is lost.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -30,7 +31,9 @@ class Evidence(Base):
     __tablename__ = "evidence"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), nullable=False, index=True)
+    scan_id: Mapped[str] = mapped_column(
+        ForeignKey("scans.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     severity: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, index=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)

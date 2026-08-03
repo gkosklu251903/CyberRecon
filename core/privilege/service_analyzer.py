@@ -29,7 +29,9 @@ class ServiceAnalyzer:
     the resource differ."""
 
     def __init__(
-        self, config: Optional[Dict[str, Any]] = None, permission_analyzer: Optional[PermissionAnalyzer] = None
+        self,
+        config: Optional[Dict[str, Any]] = None,
+        permission_analyzer: Optional[PermissionAnalyzer] = None,
     ) -> None:
         self.config = config if config is not None else load_privilege_config()
         self.permission_analyzer = permission_analyzer or PermissionAnalyzer(self.config)
@@ -50,7 +52,9 @@ class ServiceAnalyzer:
             if permission.writable_by_current_user:
                 candidates.append(
                     ServiceIndicatorCandidate(
-                        service_name=service.get("name", "unknown service"), context=context, resource=permission
+                        service_name=service.get("name", "unknown service"),
+                        context=context,
+                        resource=permission,
                     )
                 )
         return candidates
@@ -68,7 +72,9 @@ class ServiceAnalyzer:
             if permission.writable_by_current_user:
                 candidates.append(
                     ServiceIndicatorCandidate(
-                        service_name=service.get("name", "unknown service"), context=context, resource=permission
+                        service_name=service.get("name", "unknown service"),
+                        context=context,
+                        resource=permission,
                     )
                 )
         return candidates

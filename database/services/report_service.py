@@ -2,6 +2,7 @@
 database/services/scan_service.py's module docstring for the session/dict-return
 conventions every `database/services/*.py` module shares.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List

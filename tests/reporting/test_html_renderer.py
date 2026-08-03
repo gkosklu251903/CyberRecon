@@ -17,13 +17,25 @@ def _sample_report():
             "graph": {},
             "decision_engine": {
                 "priority_findings": [
-                    {"title": "Missing Auth", "category": "API", "severity": "High", "confidence": 90, "risk": {"score": 70}}
+                    {
+                        "title": "Missing Auth",
+                        "category": "API",
+                        "severity": "High",
+                        "confidence": 90,
+                        "risk": {"score": 70},
+                    }
                 ],
                 "recommendations": [{"title": "Add auth", "remediation": "Add authentication."}],
             },
             "asset_correlation": [],
             "security_posture": {
-                "security_posture": {"score": 58, "grade": "F", "risk": "HIGH", "trend": "DEGRADING", "decision_priority": "HIGH"},
+                "security_posture": {
+                    "score": 58,
+                    "grade": "F",
+                    "risk": "HIGH",
+                    "trend": "DEGRADING",
+                    "decision_priority": "HIGH",
+                },
                 "findings": {"Critical": 0, "High": 1, "Medium": 0, "Low": 0, "Info": 0},
                 "lifecycle": {"new": 1, "persistent": 0, "resolved": 0},
                 "breakdown": [{"name": "risk", "label": "Risk Distribution", "points": 10, "max_points": 25}],

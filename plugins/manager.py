@@ -95,8 +95,7 @@ class PluginManager:
         sdk_version = getattr(plugin, "sdk_version", None)
         if sdk_version is not None and not self._sdk_version_compatible(sdk_version):
             errors.append(
-                f"targets Plugin SDK v{sdk_version}, this build supports "
-                f"v{SUPPORTED_SDK_MAJOR_VERSION}.x"
+                f"targets Plugin SDK v{sdk_version}, this build supports " f"v{SUPPORTED_SDK_MAJOR_VERSION}.x"
             )
 
         manifest = load_manifest_for(plugin.__class__)
@@ -205,7 +204,9 @@ class PluginManager:
 
         if not results:
             results.append(
-                PluginResult(plugin="No plugins", status="skipped", target=target, output="No plugins discovered").to_dict()
+                PluginResult(
+                    plugin="No plugins", status="skipped", target=target, output="No plugins discovered"
+                ).to_dict()
             )
         return results
 
@@ -234,7 +235,11 @@ class PluginManager:
 
         raw_findings = output.get("findings") or []
         findings = [
-            finding.to_dict() if hasattr(finding, "to_dict") and callable(getattr(finding, "to_dict", None)) else finding
+            (
+                finding.to_dict()
+                if hasattr(finding, "to_dict") and callable(getattr(finding, "to_dict", None))
+                else finding
+            )
             for finding in raw_findings
         ]
         data = dict(output.get("data") or {})

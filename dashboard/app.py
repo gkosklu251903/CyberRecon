@@ -10,6 +10,7 @@ item 14's middleware, item 15's standard error handling, item 4's JWT auth, and 
 workflow/cluster/system/health/reports/plugins-management routers alongside the
 pre-existing scan/pages/legacy ones, all unchanged in behavior.
 """
+
 from __future__ import annotations
 
 from contextlib import asynccontextmanager

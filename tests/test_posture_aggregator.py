@@ -32,7 +32,11 @@ def _posture(target, score, grade):
 
 def test_aggregate_averages_multi_target_scores(tmp_path):
     aggregator = PostureAggregator(history_dir=tmp_path, grader=PostureGrader(config=GRADER_CONFIG))
-    postures = [_posture("example.com", 82, "B"), _posture("api.example.com", 61, "D"), _posture("admin.example.com", 43, "F")]
+    postures = [
+        _posture("example.com", 82, "B"),
+        _posture("api.example.com", 61, "D"),
+        _posture("admin.example.com", 43, "F"),
+    ]
 
     result = aggregator.aggregate(postures)
 
@@ -52,7 +56,10 @@ def test_aggregate_empty_is_honest_not_fabricated(tmp_path):
 
 def test_aggregate_scores_matches_aggregate_for_dict_entries(tmp_path):
     aggregator = PostureAggregator(history_dir=tmp_path, grader=PostureGrader(config=GRADER_CONFIG))
-    entries = [{"target": "example.com", "score": 82, "grade": "B"}, {"target": "api.example.com", "score": 61, "grade": "D"}]
+    entries = [
+        {"target": "example.com", "score": 82, "grade": "B"},
+        {"target": "api.example.com", "score": 61, "grade": "D"},
+    ]
 
     result = aggregator.aggregate_scores(entries)
 

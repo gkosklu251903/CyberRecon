@@ -3,6 +3,7 @@ ayarları. Every function here is create-or-update (via each repository's own
 `upsert`/get-then-create), so running this twice never duplicates a row - safe to call
 from `python -m database.seed`, a fresh-install setup script, or a test fixture alike.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict
@@ -43,7 +44,9 @@ def seed_default_workflow() -> Dict[str, Any]:
         repo = WorkflowRepository(session)
         workflow = repo.get_by_id(DEFAULT_WORKFLOW_ID)
         if workflow is None:
-            workflow = repo.create(id=DEFAULT_WORKFLOW_ID, target=None, status=STATUS_NOT_STARTED, progress=0.0)
+            workflow = repo.create(
+                id=DEFAULT_WORKFLOW_ID, target=None, status=STATUS_NOT_STARTED, progress=0.0
+            )
         return {"id": workflow.id, "status": workflow.status}
 
 

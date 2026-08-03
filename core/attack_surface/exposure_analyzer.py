@@ -7,7 +7,11 @@ from models.attack_surface import EXPOSURE_UNKNOWN, SurfaceAsset
 
 DEFAULT_EXPOSURE_WEIGHTS = {"PUBLIC": 100, "EXTERNAL": 80, "INTERNAL": 40, "UNKNOWN": 20}
 DEFAULT_EXPOSURE_CLASS_BY_TYPE: Dict[str, str] = {}
-DEFAULT_EXPOSURE_BANDS = [{"min": 80, "label": "high"}, {"min": 40, "label": "medium"}, {"min": 0, "label": "low"}]
+DEFAULT_EXPOSURE_BANDS = [
+    {"min": 80, "label": "high"},
+    {"min": 40, "label": "medium"},
+    {"min": 0, "label": "low"},
+]
 
 
 class ExposureAnalyzer:

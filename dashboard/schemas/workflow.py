@@ -1,9 +1,10 @@
 """Item 9's Workflow API request shapes - a thin HTTP face on Ders 44's
 core/workflow/workflow_manager.WorkflowManager, which already owns validation,
 checkpointing, and step orchestration."""
+
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from pydantic import BaseModel, Field
 

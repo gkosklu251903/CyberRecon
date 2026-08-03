@@ -6,6 +6,7 @@ Every failure - a raised HTTPException, a Pydantic validation error, or an unhan
 exception - comes back through exactly one of these three handlers, so a client only
 ever has to parse one error shape regardless of what went wrong.
 """
+
 from __future__ import annotations
 
 from fastapi import FastAPI, status
@@ -23,7 +24,9 @@ def _request_id(request: Request) -> str:
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-    payload = ErrorResponse(error=exc.__class__.__name__, message=str(exc.detail), request_id=_request_id(request))
+    payload = ErrorResponse(
+        error=exc.__class__.__name__, message=str(exc.detail), request_id=_request_id(request)
+    )
     return JSONResponse(status_code=exc.status_code, content=payload.model_dump())
 
 

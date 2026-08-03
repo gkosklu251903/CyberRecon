@@ -6,6 +6,7 @@ every dispatch/complete, out of this ders' scope) - this table exists so a persi
 task history is possible without a schema change later, and is covered by this ders'
 Repository/Service layers like every other table.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

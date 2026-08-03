@@ -2,6 +2,7 @@
 44's core/workflow/workflow_manager.WorkflowManager already has its own full test suite
 (tests/workflow/); these tests only cover this ders' new HTTP layer: routing, auth
 gating, and error mapping."""
+
 from core.workflow.workflow_manager import WorkflowValidationError
 from core.workflow.workflow_validator import ValidationIssue
 

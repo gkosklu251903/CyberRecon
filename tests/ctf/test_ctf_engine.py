@@ -24,8 +24,18 @@ def test_build_session_creates_a_new_session_with_evidence_and_progress(tmp_path
     session = engine.build_session(
         "example.com",
         attack_surface=_surface(),
-        secret_intelligence={"secrets": [{"type": "API_KEY", "location": "HTML:5", "confidence": 0.8, "severity": "CRITICAL"}]},
-        vulnerability_matches=[{"asset": "example.com", "technology": "Nginx", "cve_id": "CVE-2021-23017", "confidence": 0.9, "severity": "CRITICAL"}],
+        secret_intelligence={
+            "secrets": [{"type": "API_KEY", "location": "HTML:5", "confidence": 0.8, "severity": "CRITICAL"}]
+        },
+        vulnerability_matches=[
+            {
+                "asset": "example.com",
+                "technology": "Nginx",
+                "cve_id": "CVE-2021-23017",
+                "confidence": 0.9,
+                "severity": "CRITICAL",
+            }
+        ],
     )
 
     assert session.id.startswith("CTF-")
@@ -40,7 +50,9 @@ def test_build_session_resume_merges_instead_of_replacing(tmp_path):
     session = engine.build_session(
         "example.com",
         attack_surface=_surface(),
-        secret_intelligence={"secrets": [{"type": "API_KEY", "location": "HTML:5", "confidence": 0.8, "severity": "CRITICAL"}]},
+        secret_intelligence={
+            "secrets": [{"type": "API_KEY", "location": "HTML:5", "confidence": 0.8, "severity": "CRITICAL"}]
+        },
     )
     first_count = session.evidence_count
 
@@ -66,7 +78,15 @@ def test_evidence_summary_counts_by_type(tmp_path):
     session = engine.build_session(
         "example.com",
         attack_surface=_surface(),
-        vulnerability_matches=[{"asset": "example.com", "technology": "Nginx", "cve_id": "CVE-1", "confidence": 0.9, "severity": "HIGH"}],
+        vulnerability_matches=[
+            {
+                "asset": "example.com",
+                "technology": "Nginx",
+                "cve_id": "CVE-1",
+                "confidence": 0.9,
+                "severity": "HIGH",
+            }
+        ],
     )
 
     summary = engine.evidence_summary(session)
@@ -80,8 +100,20 @@ def test_risk_summary_counts_by_severity(tmp_path):
     session = engine.build_session(
         "example.com",
         vulnerability_matches=[
-            {"asset": "example.com", "technology": "Nginx", "cve_id": "CVE-1", "confidence": 0.9, "severity": "CRITICAL"},
-            {"asset": "example.com", "technology": "Apache", "cve_id": "CVE-2", "confidence": 0.7, "severity": "HIGH"},
+            {
+                "asset": "example.com",
+                "technology": "Nginx",
+                "cve_id": "CVE-1",
+                "confidence": 0.9,
+                "severity": "CRITICAL",
+            },
+            {
+                "asset": "example.com",
+                "technology": "Apache",
+                "cve_id": "CVE-2",
+                "confidence": 0.7,
+                "severity": "HIGH",
+            },
         ],
     )
 

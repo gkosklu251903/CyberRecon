@@ -17,14 +17,20 @@ def _build_chain_graph() -> SecurityGraph:
     graph.add_node(GraphNode(id="ip:1.2.3.4", type="ip", name="1.2.3.4"))
     graph.add_node(GraphNode(id="port:443", type="port", name="443"))
     graph.add_node(
-        GraphNode(id="finding:Missing HSTS", type="finding", name="Missing HSTS", attributes={"severity": "High"})
+        GraphNode(
+            id="finding:Missing HSTS", type="finding", name="Missing HSTS", attributes={"severity": "High"}
+        )
     )
-    graph.add_node(GraphNode(id="owasp_category:A05", type="owasp_category", name="A05: Security Misconfiguration"))
+    graph.add_node(
+        GraphNode(id="owasp_category:A05", type="owasp_category", name="A05: Security Misconfiguration")
+    )
 
     graph.add_edge(GraphEdge(source="domain:example.com", relationship="resolves_to", target="ip:1.2.3.4"))
     graph.add_edge(GraphEdge(source="ip:1.2.3.4", relationship="exposes", target="port:443"))
     graph.add_edge(GraphEdge(source="port:443", relationship="has_finding", target="finding:Missing HSTS"))
-    graph.add_edge(GraphEdge(source="finding:Missing HSTS", relationship="maps_to", target="owasp_category:A05"))
+    graph.add_edge(
+        GraphEdge(source="finding:Missing HSTS", relationship="maps_to", target="owasp_category:A05")
+    )
     return graph
 
 

@@ -222,7 +222,11 @@ class EvidenceManager:
                 confidence=match.get("confidence", 0.0),
                 related_asset=match.get("asset", target),
                 timestamp=timestamp,
-                metadata={"cve_id": match.get("cve_id"), "cvss": match.get("cvss"), "severity": match.get("severity")},
+                metadata={
+                    "cve_id": match.get("cve_id"),
+                    "cvss": match.get("cvss"),
+                    "severity": match.get("severity"),
+                },
             )
             for match in vulnerability_matches
         ]

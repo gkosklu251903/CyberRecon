@@ -18,4 +18,6 @@ class JSONRenderer(BaseRenderer):
         self.include_raw = include_raw
 
     def render(self, report: Report) -> str:
-        return json.dumps(report.to_dict(include_raw=self.include_raw), indent=2, ensure_ascii=False, default=str)
+        return json.dumps(
+            report.to_dict(include_raw=self.include_raw), indent=2, ensure_ascii=False, default=str
+        )

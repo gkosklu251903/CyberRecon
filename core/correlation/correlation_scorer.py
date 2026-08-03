@@ -4,7 +4,6 @@ from typing import Any, Dict, List, Optional
 
 from core.correlation.correlation_rules import (
     DEFAULT_PRIORITY_BANDS,
-    CorrelationRule,
     load_correlation_config,
 )
 from models.asset_relationship import AssetRelationship

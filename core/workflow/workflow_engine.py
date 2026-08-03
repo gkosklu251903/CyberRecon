@@ -11,6 +11,7 @@ Pipeline (item 22's shape, adapted from Ders 43's DecisionEngine pipeline):
 
     Ready steps -> Execute (retry + timeout) -> Update State -> Emit Events -> repeat
 """
+
 from __future__ import annotations
 
 import time
@@ -135,7 +136,11 @@ class WorkflowEngine(object):
         while True:
             self._raise_if_cancelled()
 
-            pending = [step_state for step_state in state.steps.values() if step_state.status not in TERMINAL_STATUSES]
+            pending = [
+                step_state
+                for step_state in state.steps.values()
+                if step_state.status not in TERMINAL_STATUSES
+            ]
             if not pending:
                 return
 
@@ -147,16 +152,24 @@ class WorkflowEngine(object):
                 # Nothing ready and nothing left pending-but-blocked to unblock this
                 # tick means every remaining step is stuck (a config error, e.g. a step
                 # requiring a step id that doesn't exist) - stop rather than spin.
-                still_pending = [step_state for step_state in state.steps.values() if step_state.status not in TERMINAL_STATUSES]
+                still_pending = [
+                    step_state
+                    for step_state in state.steps.values()
+                    if step_state.status not in TERMINAL_STATUSES
+                ]
                 if still_pending:
                     for step_state in still_pending:
                         step_state.status = STATUS_FAILED
-                        step_state.error = "Unresolvable dependency - workflow stopped to avoid an infinite loop."
+                        step_state.error = (
+                            "Unresolvable dependency - workflow stopped to avoid an infinite loop."
+                        )
                 return
 
             self._run_wavefront(ready, context, state)
 
-    def _run_wavefront(self, ready: List[StepDefinition], context: WorkflowContext, state: WorkflowState) -> None:
+    def _run_wavefront(
+        self, ready: List[StepDefinition], context: WorkflowContext, state: WorkflowState
+    ) -> None:
         if self.parallel_enabled and len(ready) > 1:
             with ThreadPoolExecutor(max_workers=min(len(ready), self.max_workers)) as pool:
                 futures: List[Future] = [pool.submit(self._run_step, step, context, state) for step in ready]
@@ -176,12 +189,19 @@ class WorkflowEngine(object):
             state.current_step = step.id
         self.event_bus.emit(
             WorkflowEvent(
-                type=EVENT_STEP_STARTED, workflow_id=state.workflow_id, step_id=step.id, data={"step_name": step.name}
+                type=EVENT_STEP_STARTED,
+                workflow_id=state.workflow_id,
+                step_id=step.id,
+                data={"step_name": step.name},
             )
         )
 
         max_attempts = self.retry_attempts if (self.retry_enabled and step.retryable) else 1
-        timeout_seconds = self.timeouts.get(step.timeout_key, self.default_timeout_seconds) if self.timeout_enabled else None
+        timeout_seconds = (
+            self.timeouts.get(step.timeout_key, self.default_timeout_seconds)
+            if self.timeout_enabled
+            else None
+        )
 
         last_error: Optional[str] = None
         for attempt in range(1, max_attempts + 1):

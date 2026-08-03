@@ -30,7 +30,9 @@ CONFIG = {
 
 
 def _relationship(correlation_type):
-    return AssetRelationship(type=correlation_type, label=correlation_type, confidence=0.9, weight=0.8, finding_titles=["A", "B"])
+    return AssetRelationship(
+        type=correlation_type, label=correlation_type, confidence=0.9, weight=0.8, finding_titles=["A", "B"]
+    )
 
 
 def test_correlation_score_sums_worked_example_from_ders():
@@ -73,15 +75,27 @@ def test_combine_weights_every_factor():
     scorer = CorrelationScorer(config=CONFIG)
 
     # Every factor maxed out -> full 100.
-    assert scorer.combine(finding_risk_score=100, correlation_score=100, historical_percent=100, asset_criticality_ratio=1.0) == 100
+    assert (
+        scorer.combine(
+            finding_risk_score=100, correlation_score=100, historical_percent=100, asset_criticality_ratio=1.0
+        )
+        == 100
+    )
     # Every factor at zero -> 0.
-    assert scorer.combine(finding_risk_score=0, correlation_score=0, historical_percent=0, asset_criticality_ratio=0.0) == 0
+    assert (
+        scorer.combine(
+            finding_risk_score=0, correlation_score=0, historical_percent=0, asset_criticality_ratio=0.0
+        )
+        == 0
+    )
 
 
 def test_combine_only_finding_risk_contributes_its_own_weight():
     scorer = CorrelationScorer(config=CONFIG)
 
-    score = scorer.combine(finding_risk_score=100, correlation_score=0, historical_percent=0, asset_criticality_ratio=0.0)
+    score = scorer.combine(
+        finding_risk_score=100, correlation_score=0, historical_percent=0, asset_criticality_ratio=0.0
+    )
 
     assert score == 40
 

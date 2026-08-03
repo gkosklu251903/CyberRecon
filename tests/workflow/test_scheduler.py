@@ -3,13 +3,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from core.workflow.workflow_scheduler import DEFAULT_STEP_DEFINITIONS, WorkflowScheduler, load_step_definitions
+from core.workflow.workflow_scheduler import (
+    WorkflowScheduler,
+    load_step_definitions,
+)
 from core.workflow.workflow_state import StepState, WorkflowState
 
 
 def _state_for(steps):
     return WorkflowState(
-        workflow_id="WF-TEST", target="example.com", steps={step.id: StepState(id=step.id, name=step.name) for step in steps}
+        workflow_id="WF-TEST",
+        target="example.com",
+        steps={step.id: StepState(id=step.id, name=step.name) for step in steps},
     )
 
 
@@ -48,7 +53,12 @@ def test_completing_asset_discovery_unlocks_its_independent_dependents_together(
     state.steps["privilege_intelligence"].status = "SKIPPED"
 
     ready_ids = {step.id for step in WorkflowScheduler(steps).ready_steps(state)}
-    assert ready_ids == {"technology_detection", "web_enumeration", "secret_intelligence", "vulnerability_correlation"}
+    assert ready_ids == {
+        "technology_detection",
+        "web_enumeration",
+        "secret_intelligence",
+        "vulnerability_correlation",
+    }
 
 
 def test_skipped_dependency_still_satisfies_a_dependent_step():

@@ -4,6 +4,7 @@ No pre-existing user/role concept exists anywhere else in CyberRecon (confirmed 
 writing this) - these three roles are new, ranked so a dependency can express "at least
 ANALYST" without listing every higher role explicitly.
 """
+
 from __future__ import annotations
 
 ROLE_ADMIN = "ADMIN"

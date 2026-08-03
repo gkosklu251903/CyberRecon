@@ -76,9 +76,7 @@ def test_detects_jwt_like_token_in_javascript_with_its_location():
 
 def test_detects_private_key_block_spanning_multiple_lines():
     detector = SecretDetector(CONFIG)
-    evidence = {
-        "html": "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----"
-    }
+    evidence = {"html": "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----"}
 
     candidates, _ = detector.detect(evidence)
 

@@ -62,7 +62,9 @@ class MitreEngine:
                 continue
 
             rules.append(
-                MitreRule(id=rule_id, finding_type=finding_type, technique_id=technique_id, confidence=confidence)
+                MitreRule(
+                    id=rule_id, finding_type=finding_type, technique_id=technique_id, confidence=confidence
+                )
             )
 
         return rules
@@ -82,7 +84,9 @@ class MitreEngine:
 
             technique = self.mapper.get(rule.technique_id)
             if technique is None:
-                warning(f"MitreEngine: rule {rule.id} references unknown technique {rule.technique_id!r} -> skipping")
+                warning(
+                    f"MitreEngine: rule {rule.id} references unknown technique {rule.technique_id!r} -> skipping"
+                )
                 continue
 
             seen_pairs.add(pair)

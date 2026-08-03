@@ -7,6 +7,7 @@ dashboard/services/scan_service.py can call it straight off `report_payload["ctf
 why `type`/`severity`/`confidence` are promoted to real columns and everything else
 lives in `details`).
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -63,8 +64,14 @@ def record_evidence(scan_id: str, evidence_items: List[Dict[str, Any]]) -> int:
 
 
 def list_evidence(
-    *, type_: Optional[str] = None, severity: Optional[str] = None, scan_id: Optional[str] = None, limit: int = 2000
+    *,
+    type_: Optional[str] = None,
+    severity: Optional[str] = None,
+    scan_id: Optional[str] = None,
+    limit: int = 2000,
 ) -> List[Dict[str, Any]]:
     with session_scope() as session:
-        rows = EvidenceRepository(session).search(type_=type_, severity=severity, scan_id=scan_id, limit=limit)
+        rows = EvidenceRepository(session).search(
+            type_=type_, severity=severity, scan_id=scan_id, limit=limit
+        )
         return [_to_dict(row) for row in rows]

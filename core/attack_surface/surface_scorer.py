@@ -7,7 +7,11 @@ from models.attack_surface import SurfaceAsset
 
 DEFAULT_RISK_WEIGHTS = {"exposure": 35, "criticality": 35, "finding_impact": 30}
 DEFAULT_FINDING_SEVERITY_WEIGHT = {"Critical": 100, "High": 60, "Medium": 30, "Low": 10, "Info": 2}
-DEFAULT_RISK_BANDS = [{"min": 75, "level": "HIGH"}, {"min": 45, "level": "MEDIUM"}, {"min": 0, "level": "LOW"}]
+DEFAULT_RISK_BANDS = [
+    {"min": 75, "level": "HIGH"},
+    {"min": 45, "level": "MEDIUM"},
+    {"min": 0, "level": "LOW"},
+]
 
 
 class SurfaceScorer:

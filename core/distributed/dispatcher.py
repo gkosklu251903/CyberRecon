@@ -8,6 +8,7 @@ core/distributed/worker.WorkerNode's inbox (see protocol.py's note on today's tr
 being in-process) - a real network transport would only change `_handlers`' values from
 in-process callables into HTTP/queue clients.
 """
+
 from __future__ import annotations
 
 from typing import Callable, Dict

@@ -27,7 +27,9 @@ def test_get_report_404_for_unknown_id(client, login, monkeypatch):
 
 
 def test_download_report_404_when_file_missing(client, login, monkeypatch):
-    monkeypatch.setattr("dashboard.routers.reports.report_service.report_file_path", lambda report_id, fmt: None)
+    monkeypatch.setattr(
+        "dashboard.routers.reports.report_service.report_file_path", lambda report_id, fmt: None
+    )
     headers = login("viewer")
     response = client.get("/reports/abc123/download", headers=headers)
     assert response.status_code == 404

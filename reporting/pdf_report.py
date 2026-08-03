@@ -295,7 +295,9 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
 
     story.append(Paragraph("MITRE ATT&CK Mapping", styles["Heading2"]))
     if mitre_summary:
-        summary_rows = [["Tactic", "Findings"]] + [[tactic, str(count)] for tactic, count in mitre_summary.items()]
+        summary_rows = [["Tactic", "Findings"]] + [
+            [tactic, str(count)] for tactic, count in mitre_summary.items()
+        ]
         tactic_table = Table(summary_rows, colWidths=[300, 200])
         tactic_table.setStyle(
             TableStyle(
@@ -416,7 +418,9 @@ def save_pdf_report(report: Dict[str, Any], output_path: Path) -> Path:
         story.append(Spacer(1, 12))
 
     if recommendations:
-        rec_rows = [["Priority", "Recommendation", "Reason", "OWASP", "MITRE", "Impact", "Effort", "Score"]] + [
+        rec_rows = [
+            ["Priority", "Recommendation", "Reason", "OWASP", "MITRE", "Impact", "Effort", "Score"]
+        ] + [
             [
                 rec.get("priority", "-"),
                 f"{rec.get('title', '-')}\n{rec.get('remediation', '-')}",

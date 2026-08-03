@@ -6,6 +6,7 @@ Completed"). Deliberately a plain append-only text log, not JSON - `workflow sta
 `--format json` (item 18) already cover the machine-readable case from WorkflowState
 directly.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

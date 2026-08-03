@@ -24,7 +24,9 @@ class CertificateProvider(ThreatIntelProvider):
 
     name = "certificate_tls"
 
-    def __init__(self, connector: Optional[Connector] = None, port: int = DEFAULT_PORT, timeout: float = 5.0) -> None:
+    def __init__(
+        self, connector: Optional[Connector] = None, port: int = DEFAULT_PORT, timeout: float = 5.0
+    ) -> None:
         self.connector = connector or self._default_connector
         self.port = port
         self.timeout = timeout

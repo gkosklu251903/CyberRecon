@@ -7,10 +7,11 @@ never raises. Keeping the interface this small is what item 25 means by "adding 
 rule stays easy" - core/decision/decision_engine.py never needs to know which concrete
 rule produced a match, only that it did.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 
 @dataclass

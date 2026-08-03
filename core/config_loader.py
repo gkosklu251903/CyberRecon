@@ -303,10 +303,20 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
         sources=PassiveReconSourcesSettings(
             dns=_coerce(passive_recon_sources_raw, "dns", bool, True, warnings, "passive_recon.sources.dns"),
             certificates=_coerce(
-                passive_recon_sources_raw, "certificates", bool, True, warnings, "passive_recon.sources.certificates"
+                passive_recon_sources_raw,
+                "certificates",
+                bool,
+                True,
+                warnings,
+                "passive_recon.sources.certificates",
             ),
             threat_intel=_coerce(
-                passive_recon_sources_raw, "threat_intel", bool, True, warnings, "passive_recon.sources.threat_intel"
+                passive_recon_sources_raw,
+                "threat_intel",
+                bool,
+                True,
+                warnings,
+                "passive_recon.sources.threat_intel",
             ),
         ),
         scope=PassiveReconScopeSettings(
@@ -365,7 +375,9 @@ def _build_config(raw: Dict[str, Any], warnings: List[str], profile: Optional[st
                 maximum=3600,
             ),
             retry=RetrySettings(
-                enabled=_coerce(scan_retry_raw, "enabled", bool, True, warnings, "scan.parallel.retry.enabled"),
+                enabled=_coerce(
+                    scan_retry_raw, "enabled", bool, True, warnings, "scan.parallel.retry.enabled"
+                ),
                 max_attempts=_coerce(
                     scan_retry_raw,
                     "max_attempts",

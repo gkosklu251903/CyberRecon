@@ -65,7 +65,11 @@ def test_correlation_points_for_finding_uses_matched_priority():
     correlations = engine.correlate(conditions, _findings())
 
     points, reasons = engine.correlation_points_for_finding(
-        {"title": "Public Swagger UI", "category": "API"}, correlations, conditions, PRIORITY_POINTS, max_points=20
+        {"title": "Public Swagger UI", "category": "API"},
+        correlations,
+        conditions,
+        PRIORITY_POINTS,
+        max_points=20,
     )
 
     assert points == 20
@@ -93,7 +97,11 @@ def test_exploitability_bonus_applied_when_condition_and_category_match():
     engine = FindingCorrelationEngine(config=CONFIG)
     conditions = {"possible_secret"}
     points, reasons = engine.correlation_points_for_finding(
-        {"title": "Possible API Key", "category": "SecretDiscovery"}, [], conditions, PRIORITY_POINTS, max_points=20
+        {"title": "Possible API Key", "category": "SecretDiscovery"},
+        [],
+        conditions,
+        PRIORITY_POINTS,
+        max_points=20,
     )
 
     assert points == 4
@@ -104,7 +112,11 @@ def test_exploitability_bonus_not_applied_when_category_mismatch():
     engine = FindingCorrelationEngine(config=CONFIG)
     conditions = {"possible_secret"}
     points, reasons = engine.correlation_points_for_finding(
-        {"title": "Unrelated header finding", "category": "Header"}, [], conditions, PRIORITY_POINTS, max_points=20
+        {"title": "Unrelated header finding", "category": "Header"},
+        [],
+        conditions,
+        PRIORITY_POINTS,
+        max_points=20,
     )
 
     assert points == 0

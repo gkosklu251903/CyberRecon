@@ -86,9 +86,12 @@ class Scanner:
             self.plugin_manager.load_plugins()
 
         self.event_bus = EventBus()
-        self.event_bus.subscribe(SECRET_FOUND, lambda event: log_warning(
-            f"Secret discovery flagged findings for stage '{event.payload.get('stage')}'"
-        ))
+        self.event_bus.subscribe(
+            SECRET_FOUND,
+            lambda event: log_warning(
+                f"Secret discovery flagged findings for stage '{event.payload.get('stage')}'"
+            ),
+        )
         if self.plugin_manager is not None:
             self.event_bus.subscribe(
                 BEFORE_SCAN, lambda event: self.plugin_manager.run_hook("on_before_scan", event.payload)

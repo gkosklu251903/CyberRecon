@@ -4,6 +4,7 @@ read-only `/api/plugins` listing, settings, and the original per-scan report
 download/view route) - moved unchanged so the existing UI keeps working exactly as
 before. Left open (no auth) for the same reason as dashboard/routers/scan.py.
 """
+
 from __future__ import annotations
 
 import json

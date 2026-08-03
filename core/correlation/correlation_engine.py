@@ -77,9 +77,7 @@ class AssetFindingCorrelationEngine:
             )
             historical_percent = max(
                 (
-                    self.scorer.historical_percent_for_status(
-                        lifecycle_by_title[finding["title"]].status
-                    )
+                    self.scorer.historical_percent_for_status(lifecycle_by_title[finding["title"]].status)
                     for finding in group_findings
                     if finding.get("title") in lifecycle_by_title
                 ),
@@ -89,7 +87,9 @@ class AssetFindingCorrelationEngine:
                 (self.risk_factors.asset_criticality_factor(finding).points for finding in group_findings),
                 default=0,
             )
-            asset_criticality_ratio = asset_criticality_points / self.asset_criticality_max if self.asset_criticality_max else 0
+            asset_criticality_ratio = (
+                asset_criticality_points / self.asset_criticality_max if self.asset_criticality_max else 0
+            )
 
             priority_score = self.scorer.combine(
                 finding_risk_score, correlation_score, historical_percent, asset_criticality_ratio
@@ -201,17 +201,29 @@ class AssetFindingCorrelationEngine:
         ]
         if len(technology_titles) >= 2:
             relationship = self._make(SAME_TECHNOLOGY, technology_titles)
-            self._attach(relationships_by_asset, self._relevant_assets(technology_titles, asset_key_by_title), relationship)
+            self._attach(
+                relationships_by_asset,
+                self._relevant_assets(technology_titles, asset_key_by_title),
+                relationship,
+            )
 
         endpoint_titles = by_category.get("API", [])
         if len(endpoint_titles) >= 2:
             relationship = self._make(SAME_ENDPOINT, endpoint_titles)
-            self._attach(relationships_by_asset, self._relevant_assets(endpoint_titles, asset_key_by_title), relationship)
+            self._attach(
+                relationships_by_asset,
+                self._relevant_assets(endpoint_titles, asset_key_by_title),
+                relationship,
+            )
 
         service_titles = by_category.get("Service", [])
         if len(service_titles) >= 2:
             relationship = self._make(SAME_SERVICE, service_titles)
-            self._attach(relationships_by_asset, self._relevant_assets(service_titles, asset_key_by_title), relationship)
+            self._attach(
+                relationships_by_asset,
+                self._relevant_assets(service_titles, asset_key_by_title),
+                relationship,
+            )
 
     def _detect_dependency(
         self,
@@ -231,7 +243,9 @@ class AssetFindingCorrelationEngine:
             if depends_on_titles and requires_titles:
                 titles = depends_on_titles + requires_titles
                 relationship = self._make(DEPENDENCY, titles)
-                self._attach(relationships_by_asset, self._relevant_assets(titles, asset_key_by_title), relationship)
+                self._attach(
+                    relationships_by_asset, self._relevant_assets(titles, asset_key_by_title), relationship
+                )
 
     def _detect_related_finding(
         self,
@@ -249,7 +263,9 @@ class AssetFindingCorrelationEngine:
             if len(titles) < 2:
                 continue
             relationship = self._make(RELATED_FINDING, titles)
-            self._attach(relationships_by_asset, self._relevant_assets(titles, asset_key_by_title), relationship)
+            self._attach(
+                relationships_by_asset, self._relevant_assets(titles, asset_key_by_title), relationship
+            )
 
     def _detect_historical(
         self,

@@ -33,7 +33,13 @@ DEFAULT_CRITICALITY = 50
 EMPTY_SECRET_INTELLIGENCE_REPORT: Dict[str, Any] = {
     "secrets": [],
     "credentials": [],
-    "summary": {"total_candidates": 0, "by_type": {}, "high_confidence": 0, "medium_confidence": 0, "low_confidence": 0},
+    "summary": {
+        "total_candidates": 0,
+        "by_type": {},
+        "high_confidence": 0,
+        "medium_confidence": 0,
+        "low_confidence": 0,
+    },
     "duplicate_count": 0,
 }
 
@@ -151,7 +157,9 @@ class SecretIntelligenceEngine:
 
         updated_secrets = []
         for entry in secret_intelligence.get("secrets", []):
-            risk_score, risk_level = self._score_risk(entry["severity"], entry["confidence"], exposure, criticality)
+            risk_score, risk_level = self._score_risk(
+                entry["severity"], entry["confidence"], exposure, criticality
+            )
             updated_secrets.append({**entry, "risk_score": risk_score, "risk_level": risk_level})
 
         return {**secret_intelligence, "secrets": updated_secrets}
@@ -164,7 +172,9 @@ class SecretIntelligenceEngine:
             return DEFAULT_EXPOSURE, DEFAULT_CRITICALITY
         return web_app.exposure, web_app.criticality
 
-    def _score_risk(self, severity: str, confidence: float, exposure: int, criticality: int) -> Tuple[int, str]:
+    def _score_risk(
+        self, severity: str, confidence: float, exposure: int, criticality: int
+    ) -> Tuple[int, str]:
         total = (
             self.risk_weights.get("severity", 0) * (SEVERITY_SCORE.get(severity, 0) / 100)
             + self.risk_weights.get("confidence", 0) * confidence

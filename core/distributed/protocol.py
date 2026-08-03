@@ -10,6 +10,7 @@ serializable dataclass, swapping in a real transport later means replacing how t
 messages travel (a socket, an HTTP call, a queue), never what they contain or how the
 Coordinator/Scheduler/Dispatcher reason about them.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

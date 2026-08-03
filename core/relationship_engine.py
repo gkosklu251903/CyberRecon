@@ -35,18 +35,24 @@ class RelationshipEngine:
     No new signal extraction: every node/edge here traces back to a real field already
     computed elsewhere in the pipeline."""
 
-    def __init__(self, mitre_mapper: Optional[MitreMapper] = None, owasp_mapper: Optional[OwaspMapper] = None) -> None:
+    def __init__(
+        self, mitre_mapper: Optional[MitreMapper] = None, owasp_mapper: Optional[OwaspMapper] = None
+    ) -> None:
         self.mitre_mapper = mitre_mapper or MitreMapper()
         self.owasp_mapper = owasp_mapper or OwaspMapper()
 
-    def build(self, target: str, context: ScanContext, decision_engine_report: Dict[str, Any]) -> SecurityGraph:
+    def build(
+        self, target: str, context: ScanContext, decision_engine_report: Dict[str, Any]
+    ) -> SecurityGraph:
         graph = SecurityGraph()
         reports = context.reports
 
         domain_id = self._add_domain(graph, target)
         ip_ids = self._add_ips(graph, domain_id, reports.get("network", {}))
         self._add_ports_and_services(graph, ip_ids, reports.get("ports", {}))
-        self._add_technologies(graph, domain_id, reports.get("technology", {}), reports.get("tech_fingerprint", {}))
+        self._add_technologies(
+            graph, domain_id, reports.get("technology", {}), reports.get("tech_fingerprint", {})
+        )
         self._add_api_endpoints(graph, domain_id, reports.get("api_discovery", {}))
         self._add_authentication(graph, domain_id, reports.get("auth_session", {}))
         self._add_threat_intelligence(graph, domain_id, ip_ids, reports.get("threat_intel", {}))
@@ -70,7 +76,9 @@ class RelationshipEngine:
             ip_ids.append(node_id)
         return ip_ids
 
-    def _add_ports_and_services(self, graph: SecurityGraph, ip_ids: List[str], port_report: Dict[str, Any]) -> None:
+    def _add_ports_and_services(
+        self, graph: SecurityGraph, ip_ids: List[str], port_report: Dict[str, Any]
+    ) -> None:
         if not ip_ids:
             return
         primary_ip_id = ip_ids[0]
@@ -115,10 +123,14 @@ class RelationshipEngine:
 
         frameworks = tech_fingerprint_report.get("frameworks", {}) or {}
         for side in ("backend", "frontend"):
-            framework = (frameworks.get(side) or {}).get("name") or (frameworks.get(side) or {}).get("detected")
+            framework = (frameworks.get(side) or {}).get("name") or (frameworks.get(side) or {}).get(
+                "detected"
+            )
             if framework:
                 node_id = make_node_id("framework", framework)
-                graph.add_node(GraphNode(id=node_id, type="framework", name=framework, attributes={"side": side}))
+                graph.add_node(
+                    GraphNode(id=node_id, type="framework", name=framework, attributes={"side": side})
+                )
                 graph.add_edge(GraphEdge(source=domain_id, relationship="uses", target=node_id))
 
     def _add_api_endpoints(self, graph: SecurityGraph, domain_id: str, api_report: Dict[str, Any]) -> None:
@@ -138,7 +150,9 @@ class RelationshipEngine:
             graph.add_node(GraphNode(id=node_id, type="endpoint", name=path, attributes=endpoint))
             graph.add_edge(GraphEdge(source=api_node_id, relationship="has", target=node_id))
 
-    def _add_authentication(self, graph: SecurityGraph, domain_id: str, auth_session_report: Dict[str, Any]) -> None:
+    def _add_authentication(
+        self, graph: SecurityGraph, domain_id: str, auth_session_report: Dict[str, Any]
+    ) -> None:
         discovery = auth_session_report.get("discovery", {})
         if not discovery.get("login_found"):
             return
@@ -169,7 +183,10 @@ class RelationshipEngine:
                             id=asn_node_id,
                             type="asn",
                             name=asn,
-                            attributes={"country": ip_entry.get("country"), "network": ip_entry.get("network")},
+                            attributes={
+                                "country": ip_entry.get("country"),
+                                "network": ip_entry.get("network"),
+                            },
                         )
                     )
                 graph.add_edge(GraphEdge(source=ip_id, relationship="announced_by", target=asn_node_id))
@@ -179,14 +196,21 @@ class RelationshipEngine:
                     org_node_id = make_node_id("organization", organization)
                     if not graph.has_node(org_node_id):
                         graph.add_node(GraphNode(id=org_node_id, type="organization", name=organization))
-                    graph.add_edge(GraphEdge(source=asn_node_id, relationship="operated_by", target=org_node_id))
+                    graph.add_edge(
+                        GraphEdge(source=asn_node_id, relationship="operated_by", target=org_node_id)
+                    )
 
             reverse_dns = ip_entry.get("reverse_dns")
             if reverse_dns:
                 ptr_node_id = make_node_id("subdomain", reverse_dns)
                 if not graph.has_node(ptr_node_id):
                     graph.add_node(
-                        GraphNode(id=ptr_node_id, type="subdomain", name=reverse_dns, attributes={"source": "reverse_dns"})
+                        GraphNode(
+                            id=ptr_node_id,
+                            type="subdomain",
+                            name=reverse_dns,
+                            attributes={"source": "reverse_dns"},
+                        )
                     )
                 graph.add_edge(GraphEdge(source=ip_id, relationship="resolves_to_ptr", target=ptr_node_id))
 
@@ -209,7 +233,12 @@ class RelationshipEngine:
                 hostname_node_id = make_node_id("subdomain", hostname)
                 if not graph.has_node(hostname_node_id):
                     graph.add_node(
-                        GraphNode(id=hostname_node_id, type="subdomain", name=hostname, attributes={"source": "certificate_san"})
+                        GraphNode(
+                            id=hostname_node_id,
+                            type="subdomain",
+                            name=hostname,
+                            attributes={"source": "certificate_san"},
+                        )
                     )
                 graph.add_edge(GraphEdge(source=cert_node_id, relationship="san", target=hostname_node_id))
 
@@ -219,7 +248,12 @@ class RelationshipEngine:
                 cdn_node_id = make_node_id("cdn", provider)
                 if not graph.has_node(cdn_node_id):
                     graph.add_node(
-                        GraphNode(id=cdn_node_id, type="cdn", name=provider, attributes={"confidence": cdn.get("confidence")})
+                        GraphNode(
+                            id=cdn_node_id,
+                            type="cdn",
+                            name=provider,
+                            attributes={"confidence": cdn.get("confidence")},
+                        )
                     )
                 graph.add_edge(GraphEdge(source=domain_id, relationship="fronted_by", target=cdn_node_id))
 
@@ -233,7 +267,9 @@ class RelationshipEngine:
                 graph.add_node(GraphNode(id=node_id, type="subdomain", name=hostname, attributes=subdomain))
             graph.add_edge(GraphEdge(source=domain_id, relationship="has_subdomain", target=node_id))
 
-    def _annotate_with_passive_recon(self, graph: SecurityGraph, passive_recon_report: Dict[str, Any]) -> None:
+    def _annotate_with_passive_recon(
+        self, graph: SecurityGraph, passive_recon_report: Dict[str, Any]
+    ) -> None:
         """Stamps each already-existing node with the scope/confidence/status verdict
         Ders 28's Passive Recon pipeline computed for it (Ders 28 item 10) - creates no
         new nodes/edges, since Ders 27's threat_intel step already built them. Lets a
@@ -314,7 +350,9 @@ class RelationshipEngine:
             if not title:
                 continue
             node_id = make_node_id("recommendation", title)
-            graph.add_node(GraphNode(id=node_id, type="recommendation", name=title, attributes=recommendation))
+            graph.add_node(
+                GraphNode(id=node_id, type="recommendation", name=title, attributes=recommendation)
+            )
 
             parent_id = self._parent_for_category(graph, domain_id, recommendation.get("category"))
             graph.add_edge(GraphEdge(source=parent_id, relationship="recommends_for", target=node_id))

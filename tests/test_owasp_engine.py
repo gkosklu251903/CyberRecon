@@ -7,8 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.owasp_engine import OwaspEngine
 from core.owasp_mapper import OwaspMapper
 
-TOP10_YAML = textwrap.dedent(
-    """
+TOP10_YAML = textwrap.dedent("""
     - id: A05
       name: Security Misconfiguration
       description: Test category.
@@ -17,8 +16,7 @@ TOP10_YAML = textwrap.dedent(
       name: Cryptographic Failures
       description: Test category.
       references: []
-    """
-)
+    """)
 
 
 def _make_mapper(tmp_path: Path) -> OwaspMapper:

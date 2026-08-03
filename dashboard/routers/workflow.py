@@ -3,18 +3,19 @@ core/workflow/workflow_manager.WorkflowManager (nothing under dashboard/ called 
 before this ders). Management-surface: run/resume/cancel require ANALYST or higher,
 status only requires being logged in at all (VIEWER).
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from core.workflow.workflow_manager import WorkflowValidationError
 from dashboard.dependencies import require_role
 from dashboard.schemas.common import StandardResponse
 from dashboard.schemas.workflow import WorkflowCancelRequest, WorkflowResumeRequest, WorkflowRunRequest
 from dashboard.security.roles import ROLE_ANALYST, ROLE_VIEWER
 from dashboard.services import workflow_service
-from core.workflow.workflow_manager import WorkflowValidationError
 
 router = APIRouter(prefix="/workflow", tags=["workflow"])
 
@@ -56,4 +57,6 @@ async def workflow_cancel(payload: WorkflowCancelRequest) -> StandardResponse:
     cancelled = workflow_service.cancel(payload.target)
     if not cancelled:
         raise HTTPException(status_code=404, detail=f"No workflow checkpoint found for {payload.target!r}.")
-    return StandardResponse.ok(data={"target": payload.target, "status": "cancel_requested"}, message="Cancellation requested")
+    return StandardResponse.ok(
+        data={"target": payload.target, "status": "cancel_requested"}, message="Cancellation requested"
+    )

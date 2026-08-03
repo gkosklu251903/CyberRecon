@@ -19,8 +19,14 @@ CONFIG = {
     "risky_capabilities": ["cap_setuid"],
     "elevated_contexts": {"linux": ["root"]},
     "analyzers": {
-        "users": True, "groups": True, "permissions": True, "sudo": True,
-        "suid": True, "capabilities": True, "services": True, "scheduled_tasks": True,
+        "users": True,
+        "groups": True,
+        "permissions": True,
+        "sudo": True,
+        "suid": True,
+        "capabilities": True,
+        "services": True,
+        "scheduled_tasks": True,
     },
 }
 
@@ -66,7 +72,9 @@ def test_risky_binary_sudo_entry_is_flagged():
 def test_restricted_sudo_entry_is_not_flagged():
     analyzer = LinuxAnalyzer(CONFIG)
 
-    candidates = analyzer.analyze({"current_user": "student", "sudo": {"entries": ["(ALL) /usr/bin/cat /var/log/app.log"]}})
+    candidates = analyzer.analyze(
+        {"current_user": "student", "sudo": {"entries": ["(ALL) /usr/bin/cat /var/log/app.log"]}}
+    )
 
     assert [c for c in candidates if c.category == SUDO] == []
 
@@ -93,7 +101,9 @@ def test_unexpected_suid_binary_is_flagged():
 def test_risky_capability_is_flagged():
     analyzer = LinuxAnalyzer(CONFIG)
 
-    candidates = analyzer.analyze({"capabilities": [{"path": "/usr/bin/python3.9", "capabilities": ["cap_setuid+ep"]}]})
+    candidates = analyzer.analyze(
+        {"capabilities": [{"path": "/usr/bin/python3.9", "capabilities": ["cap_setuid+ep"]}]}
+    )
 
     assert len([c for c in candidates if c.category == CAPABILITY]) == 1
 
@@ -101,7 +111,9 @@ def test_risky_capability_is_flagged():
 def test_non_risky_capability_is_not_flagged():
     analyzer = LinuxAnalyzer(CONFIG)
 
-    candidates = analyzer.analyze({"capabilities": [{"path": "/usr/bin/ping", "capabilities": ["cap_net_raw+ep"]}]})
+    candidates = analyzer.analyze(
+        {"capabilities": [{"path": "/usr/bin/ping", "capabilities": ["cap_net_raw+ep"]}]}
+    )
 
     assert [c for c in candidates if c.category == CAPABILITY] == []
 

@@ -11,11 +11,41 @@ from models.finding_lifecycle import STATUS_NEW, STATUS_PERSISTENT, FindingLifec
 CONFIG = {
     "correlation_rules": [
         {"id": "CORR2-001", "type": "SAME_ASSET", "label": "same asset", "weight": 1.0, "confidence": 1.0},
-        {"id": "CORR2-002", "type": "SAME_TECHNOLOGY", "label": "same technology", "weight": 0.7, "confidence": 0.85},
-        {"id": "CORR2-003", "type": "SAME_ENDPOINT", "label": "same endpoint", "weight": 0.8, "confidence": 0.9},
-        {"id": "CORR2-004", "type": "SAME_SERVICE", "label": "same service", "weight": 0.75, "confidence": 0.9},
-        {"id": "CORR2-005", "type": "SAME_CATEGORY", "label": "same category", "weight": 0.6, "confidence": 0.8},
-        {"id": "CORR2-006", "type": "RELATED_FINDING", "label": "related finding", "weight": 0.65, "confidence": 0.72},
+        {
+            "id": "CORR2-002",
+            "type": "SAME_TECHNOLOGY",
+            "label": "same technology",
+            "weight": 0.7,
+            "confidence": 0.85,
+        },
+        {
+            "id": "CORR2-003",
+            "type": "SAME_ENDPOINT",
+            "label": "same endpoint",
+            "weight": 0.8,
+            "confidence": 0.9,
+        },
+        {
+            "id": "CORR2-004",
+            "type": "SAME_SERVICE",
+            "label": "same service",
+            "weight": 0.75,
+            "confidence": 0.9,
+        },
+        {
+            "id": "CORR2-005",
+            "type": "SAME_CATEGORY",
+            "label": "same category",
+            "weight": 0.6,
+            "confidence": 0.8,
+        },
+        {
+            "id": "CORR2-006",
+            "type": "RELATED_FINDING",
+            "label": "related finding",
+            "weight": 0.65,
+            "confidence": 0.72,
+        },
         {"id": "CORR2-007", "type": "HISTORICAL", "label": "historical", "weight": 0.8, "confidence": 0.95},
         {"id": "CORR2-008", "type": "DEPENDENCY", "label": "dependency", "weight": 0.5, "confidence": 0.6},
     ],
@@ -176,5 +206,7 @@ def test_real_correlation_yaml_loads_and_engine_constructs():
     engine = AssetFindingCorrelationEngine(config=config)
     assert len(engine.rules) > 0
 
-    results = engine.correlate([_finding("Missing CSP", "Header"), _finding("Missing HSTS", "Header")], target="x")
+    results = engine.correlate(
+        [_finding("Missing CSP", "Header"), _finding("Missing HSTS", "Header")], target="x"
+    )
     assert results[0].correlation_score >= 0

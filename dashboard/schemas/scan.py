@@ -7,6 +7,7 @@ Scanner-driven scan, distinct from the multi-step Workflow API (item 9,
 dashboard/schemas/workflow.py) that runs through core/workflow/workflow_manager.
 WorkflowManager instead.
 """
+
 from __future__ import annotations
 
 from typing import Optional

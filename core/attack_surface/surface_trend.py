@@ -35,7 +35,9 @@ class SurfaceTrend:
             "trend", DEFAULT_TREND_CONFIG
         )
 
-    def record_snapshot(self, target: str, asset_count: int, timestamp: Optional[str] = None) -> Dict[str, Any]:
+    def record_snapshot(
+        self, target: str, asset_count: int, timestamp: Optional[str] = None
+    ) -> Dict[str, Any]:
         snapshot = {"target": target, "timestamp": timestamp or utc_now_iso(), "asset_count": asset_count}
         self.store.append(snapshot)
         return snapshot
@@ -47,7 +49,11 @@ class SurfaceTrend:
     def trend_for(self, target: str) -> Dict[str, Any]:
         history = self.get_snapshots(target)
         if len(history) < 2:
-            return {"available": False, "previous": None, "current": history[-1]["asset_count"] if history else 0}
+            return {
+                "available": False,
+                "previous": None,
+                "current": history[-1]["asset_count"] if history else 0,
+            }
 
         previous, current = history[-2]["asset_count"], history[-1]["asset_count"]
         delta = current - previous

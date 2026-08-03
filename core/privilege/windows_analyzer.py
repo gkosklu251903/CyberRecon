@@ -8,7 +8,12 @@ from core.privilege.scheduled_task_analyzer import ScheduledTaskAnalyzer
 from core.privilege.service_analyzer import ServiceAnalyzer
 from models.privilege_indicator import CONFIGURATION, FILESYSTEM, GROUP, SCHEDULED_TASK, SERVICE
 
-DEFAULT_HIGH_PRIVILEGE_GROUPS = ["Administrators", "Remote Desktop Users", "Backup Operators", "Server Operators"]
+DEFAULT_HIGH_PRIVILEGE_GROUPS = [
+    "Administrators",
+    "Remote Desktop Users",
+    "Backup Operators",
+    "Server Operators",
+]
 
 # Item 14's "yalnızca evidence parser" rule for Windows registry - a small, literal list
 # of registry keys with a well-documented privilege-escalation meaning when set to a
@@ -26,7 +31,11 @@ RISKY_REGISTRY_KEYS = {
     ),
 }
 DEFAULT_ANALYZERS_ENABLED = {
-    "users": True, "groups": True, "permissions": True, "services": True, "scheduled_tasks": True,
+    "users": True,
+    "groups": True,
+    "permissions": True,
+    "services": True,
+    "scheduled_tasks": True,
 }
 
 
@@ -68,10 +77,14 @@ class WindowsAnalyzer:
                 self._analyze_permissions(evidence.get("permissions") or [], current_user, current_groups)
             )
         if self.analyzers_enabled.get("services", True):
-            candidates.extend(self._analyze_services(evidence.get("services") or [], current_user, current_groups))
+            candidates.extend(
+                self._analyze_services(evidence.get("services") or [], current_user, current_groups)
+            )
         if self.analyzers_enabled.get("scheduled_tasks", True):
             candidates.extend(
-                self._analyze_scheduled_tasks(evidence.get("scheduled_tasks") or [], current_user, current_groups)
+                self._analyze_scheduled_tasks(
+                    evidence.get("scheduled_tasks") or [], current_user, current_groups
+                )
             )
         candidates.extend(self._analyze_registry(evidence.get("registry") or []))
 

@@ -12,6 +12,7 @@ local, deterministic computation over whatever Recon collected - that's what mak
 `workflow resume` (item 8) meaningful: a resumed run skips re-scanning the network and
 just recomputes steps 2-9 from the checkpointed scan result.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -172,7 +173,9 @@ class WorkflowExecutor(object):
         # Defaults to offline (local CVE cache only, item 14 of Ders 39) so a resumed
         # workflow (item 8) never needs the network for anything past Recon.
         offline = context.configuration.get("offline", True)
-        context.vulnerabilities = VulnerabilityEngine().correlate_from_scan(attack_surface, result, offline=offline)
+        context.vulnerabilities = VulnerabilityEngine().correlate_from_scan(
+            attack_surface, result, offline=offline
+        )
         if not context.vulnerabilities:
             return StepResult(warnings=["No potential CVE matches found."])
         return StepResult()

@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from core.workflow.workflow_context import WorkflowContext
 from core.workflow.workflow_executor import WorkflowExecutor, WorkflowStepError
-from models.attack_surface import DOMAIN, EXPOSURE_PUBLIC, ENDPOINT, SurfaceAsset
+from models.attack_surface import DOMAIN, ENDPOINT, EXPOSURE_PUBLIC, SurfaceAsset
 from models.secret import API_KEY, Secret
 from models.vulnerability import Vulnerability, VulnerabilityMatch
 
@@ -14,7 +14,12 @@ ASSET_VALUE = "api.example.com"
 
 def _asset(**overrides):
     defaults = dict(
-        id="A-1", type=DOMAIN, value=ASSET_VALUE, exposure=90, exposure_class=EXPOSURE_PUBLIC, criticality=80,
+        id="A-1",
+        type=DOMAIN,
+        value=ASSET_VALUE,
+        exposure=90,
+        exposure_class=EXPOSURE_PUBLIC,
+        criticality=80,
         technologies=["nginx", "php"],
     )
     defaults.update(overrides)
@@ -33,7 +38,13 @@ def test_recon_reuses_a_checkpointed_scan_result_without_touching_the_network():
 
 
 def test_technology_detection_collects_technologies_from_discovered_assets():
-    context = WorkflowContext(target="example.com", assets=[_asset(technologies=["nginx"]), _asset(id="A-2", value="db.example.com", technologies=["postgres"])])
+    context = WorkflowContext(
+        target="example.com",
+        assets=[
+            _asset(technologies=["nginx"]),
+            _asset(id="A-2", value="db.example.com", technologies=["postgres"]),
+        ],
+    )
     result = WorkflowExecutor()._run_technology_detection(context)
 
     assert context.metadata["technologies"] == ["nginx", "postgres"]
@@ -67,7 +78,9 @@ def test_privilege_intelligence_is_skipped_by_default():
 
 
 def test_privilege_intelligence_raises_for_a_missing_evidence_path():
-    context = WorkflowContext(target="example.com", configuration={"privilege_evidence": "/no/such/path.json"})
+    context = WorkflowContext(
+        target="example.com", configuration={"privilege_evidence": "/no/such/path.json"}
+    )
     try:
         WorkflowExecutor()._run_privilege_intelligence(context)
     except WorkflowStepError as error:
@@ -81,20 +94,42 @@ def test_decision_engine_step_builds_evidence_and_decisions_from_prior_step_outp
     (already on the context by the time this step runs) becomes one correlated Decision,
     same as Ders 43's own decision_engine tests."""
     vulnerability = Vulnerability(
-        id="CVE-2021-23017", cve_id="CVE-2021-23017", title="nginx off-by-one", description="",
-        severity="HIGH", cvss_score=8.1, affected_product="nginx",
+        id="CVE-2021-23017",
+        cve_id="CVE-2021-23017",
+        title="nginx off-by-one",
+        description="",
+        severity="HIGH",
+        cvss_score=8.1,
+        affected_product="nginx",
     )
     match = VulnerabilityMatch(
-        asset=ASSET_VALUE, technology="nginx", version="1.18.0", vulnerability=vulnerability,
-        confidence=0.85, confidence_label="HIGH", risk_score=70, risk_level="HIGH",
+        asset=ASSET_VALUE,
+        technology="nginx",
+        version="1.18.0",
+        vulnerability=vulnerability,
+        confidence=0.85,
+        confidence_label="HIGH",
+        risk_score=70,
+        risk_level="HIGH",
     )
     secret = Secret(
-        id="S-004", type=API_KEY, source="html", location=f"https://{ASSET_VALUE}/config.js", fingerprint="f",
-        confidence=0.8, confidence_label="HIGH", severity="HIGH", masked_value="AKIA****",
-        risk_score=65, risk_level="HIGH",
+        id="S-004",
+        type=API_KEY,
+        source="html",
+        location=f"https://{ASSET_VALUE}/config.js",
+        fingerprint="f",
+        confidence=0.8,
+        confidence_label="HIGH",
+        severity="HIGH",
+        masked_value="AKIA****",
+        risk_score=65,
+        risk_level="HIGH",
     )
     context = WorkflowContext(
-        target="example.com", assets=[_asset()], vulnerabilities=[match], secrets=[secret],
+        target="example.com",
+        assets=[_asset()],
+        vulnerabilities=[match],
+        secrets=[secret],
     )
     context.metadata["scan_result"] = {"graph": {}}
     context.metadata["attack_surface"] = None  # EvidenceManager.build tolerates None
@@ -115,7 +150,9 @@ def test_report_generation_writes_a_json_report(tmp_path):
     context.metadata["job_target_host"] = "example.com"
     context.metadata["job_target_url"] = "https://example.com"
     context.metadata["workflow_id"] = "WF-TEST"
-    context.decisions = [Decision(id="D-001", title="Review it", category="VULNERABILITY", priority="HIGH", score=80)]
+    context.decisions = [
+        Decision(id="D-001", title="Review it", category="VULNERABILITY", priority="HIGH", score=80)
+    ]
     context.configuration = {"report_formats": ["json"], "report_dir": str(tmp_path)}
 
     result = WorkflowExecutor()._run_report_generation(context)

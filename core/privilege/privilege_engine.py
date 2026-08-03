@@ -114,7 +114,9 @@ class PrivilegeEngine:
 
         indicators: List[PrivilegeIndicator] = []
         for index, candidate in enumerate(raw_candidates, start=1):
-            confidence = self.confidence_engine.score(candidate.is_direct_evidence, candidate.matched_known_risk)
+            confidence = self.confidence_engine.score(
+                candidate.is_direct_evidence, candidate.matched_known_risk
+            )
             if confidence < self.minimum_confidence:
                 continue
 
@@ -165,7 +167,9 @@ class PrivilegeEngine:
         rescored.sort(key=lambda indicator: indicator.risk_score, reverse=True)
         return rescored
 
-    def _surface_context(self, attack_surface: Optional[AttackSurface]) -> Tuple[Optional[int], Optional[int]]:
+    def _surface_context(
+        self, attack_surface: Optional[AttackSurface]
+    ) -> Tuple[Optional[int], Optional[int]]:
         if attack_surface is None:
             return None, None
         web_app = next((asset for asset in attack_surface.assets if asset.type == WEB_APP), None)
@@ -244,9 +248,7 @@ class PrivilegeEngine:
     def _collect_sudo_linux(self) -> Dict[str, Any]:
         output = _run(["sudo", "-n", "-l"]) or ""
         entries = [
-            line.strip()
-            for line in output.splitlines()
-            if line.strip().startswith("(") or "NOPASSWD" in line
+            line.strip() for line in output.splitlines() if line.strip().startswith("(") or "NOPASSWD" in line
         ]
         return {"entries": entries, "raw": output}
 
@@ -294,7 +296,10 @@ class PrivilegeEngine:
                 if not path or not capability_names:
                     continue
                 results.append(
-                    {"path": path, "capabilities": [cap.strip() for cap in capability_names.split(",") if cap.strip()]}
+                    {
+                        "path": path,
+                        "capabilities": [cap.strip() for cap in capability_names.split(",") if cap.strip()],
+                    }
                 )
         return results
 
@@ -307,7 +312,9 @@ class PrivilegeEngine:
         return results
 
     def _collect_services_linux(self) -> List[Dict[str, Any]]:
-        output = _run(["systemctl", "list-units", "--type=service", "--state=running", "--no-legend", "--no-pager"])
+        output = _run(
+            ["systemctl", "list-units", "--type=service", "--state=running", "--no-legend", "--no-pager"]
+        )
         if not output:
             return []
 
@@ -323,7 +330,14 @@ class PrivilegeEngine:
             info = self._stat_entry(unit_path) if unit_path else None
             if info is None:
                 continue
-            info.update({"name": name, "user": properties.get("User") or "root", "status": "running", "path": unit_path})
+            info.update(
+                {
+                    "name": name,
+                    "user": properties.get("User") or "root",
+                    "status": "running",
+                    "path": unit_path,
+                }
+            )
             results.append(info)
         return results
 
@@ -352,9 +366,7 @@ class PrivilegeEngine:
         except OSError:
             return []
         return [
-            entry
-            for line in lines
-            if (entry := self._parse_cron_line(line, has_user_field=True)) is not None
+            entry for line in lines if (entry := self._parse_cron_line(line, has_user_field=True)) is not None
         ]
 
     def _parse_cron_line(

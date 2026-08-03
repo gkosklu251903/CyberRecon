@@ -79,7 +79,11 @@ class PostureAnalyzer:
         saturation = self.critical_impact_config.get("saturation", 3) or 1
 
         weighted_count = sum(
-            critical_weight if finding.get("severity") == "Critical" else high_weight if finding.get("severity") == "High" else 0
+            (
+                critical_weight
+                if finding.get("severity") == "Critical"
+                else high_weight if finding.get("severity") == "High" else 0
+            )
             for finding in findings
         )
         return min(1.0, weighted_count / saturation)
@@ -110,7 +114,9 @@ class PostureAnalyzer:
         # "resolved" bucket (item 11's JSON keeps a `resolved` count) even though they
         # contribute no severity weight - there's nothing current to weigh them against.
         for lifecycle in lifecycle_by_title.values():
-            if lifecycle.status == STATUS_RESOLVED and lifecycle.title not in {f.get("title") for f in findings}:
+            if lifecycle.status == STATUS_RESOLVED and lifecycle.title not in {
+                f.get("title") for f in findings
+            }:
                 lifecycle_counts["resolved"] += 1
 
         penalty_ratio = (persistent_weight / total_weight) if total_weight else 0.0
@@ -121,7 +127,9 @@ class PostureAnalyzer:
         from the exposure classification's baseline, then a larger surface pushes it
         further toward the worst case."""
         safety = self.exposure_safety_ratio.get(exposure, self.exposure_safety_ratio.get("UNKNOWN", 0.6))
-        size_ratio = min(1.0, attack_surface_size / self.attack_surface_scale) if self.attack_surface_scale else 0.0
+        size_ratio = (
+            min(1.0, attack_surface_size / self.attack_surface_scale) if self.attack_surface_scale else 0.0
+        )
         base_unsafe_ratio = 1.0 - safety
         return min(1.0, base_unsafe_ratio + (1.0 - base_unsafe_ratio) * size_ratio * 0.5)
 
@@ -131,7 +139,9 @@ class PostureAnalyzer:
         this scan touched."""
         if not correlation_results:
             return 0.0
-        average_score = sum(result.correlation_score for result in correlation_results) / len(correlation_results)
+        average_score = sum(result.correlation_score for result in correlation_results) / len(
+            correlation_results
+        )
         return min(1.0, average_score / 100)
 
     def trend_percent_for(self, trend: Optional[str]) -> int:

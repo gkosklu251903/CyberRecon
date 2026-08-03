@@ -3,6 +3,7 @@
 config/api.yaml's `security` section (secret_key, password hashes, API keys) - every
 other route's config visibility is capped at VIEWER.
 """
+
 from __future__ import annotations
 
 import platform

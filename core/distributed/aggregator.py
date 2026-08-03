@@ -7,6 +7,7 @@
 Every worker node's finished Task (success or failure) lands here; `aggregate()` folds
 them into the one merged result the Coordinator hands back to the caller/CLI/report.
 """
+
 from __future__ import annotations
 
 import threading

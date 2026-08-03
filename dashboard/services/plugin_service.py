@@ -6,6 +6,7 @@ database/services/plugin_service.py), so a toggle survives a process restart - a
 `PluginManager()` still re-reads config/plugins.yaml's `enabled` flags from scratch, but
 `_apply_persisted_overrides` layers the persisted state on top before anything sees it.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional

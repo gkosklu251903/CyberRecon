@@ -4,7 +4,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from core.workflow.workflow_context import WorkflowContext
 from core.workflow.workflow_executor import StepResult
 from core.workflow.workflow_manager import WorkflowManager
 from core.workflow.workflow_state import StepState, WorkflowState
@@ -95,7 +94,10 @@ def test_latest_target_resolves_the_most_recently_updated_checkpoint(tmp_path):
 
 def test_workflow_state_round_trips_through_to_dict_and_from_dict():
     state = WorkflowState(
-        workflow_id="WF-1", target=TARGET, status="COMPLETED", steps={"a": StepState(id="a", name="A", status="COMPLETED", attempts=2)}
+        workflow_id="WF-1",
+        target=TARGET,
+        status="COMPLETED",
+        steps={"a": StepState(id="a", name="A", status="COMPLETED", attempts=2)},
     )
     restored = WorkflowState.from_dict(state.to_dict())
     assert restored.workflow_id == "WF-1"

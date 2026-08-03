@@ -73,12 +73,19 @@ def test_collector_emits_domain_ip_asn_org_certificate_and_subdomains():
 
     subdomain_hostnames = {item.value for item in raw if item.type == "subdomain"}
     # from reverse_dns, certificate SAN, and threat_intel passive_subdomains
-    assert subdomain_hostnames == {"host.example.com", "example.com", "api.example.com", "external-company.com"}
+    assert subdomain_hostnames == {
+        "host.example.com",
+        "example.com",
+        "api.example.com",
+        "external-company.com",
+    }
 
 
 def test_collector_splits_compound_sources():
     raw = PassiveReconCollector().collect("example.com", {}, _threat_intel_report())
-    api_sources = {item.source for item in raw if item.type == "subdomain" and item.value == "api.example.com"}
+    api_sources = {
+        item.source for item in raw if item.type == "subdomain" and item.value == "api.example.com"
+    }
     assert api_sources >= {"certificate_transparency", "dns"}
 
 
@@ -124,7 +131,8 @@ def test_pipeline_builds_full_asset_inventory():
     assert report["summary"]["organizations"] == 1
     assert report["summary"]["certificates"] == 1
     assert report["summary"]["total_assets"] == sum(
-        report["summary"][key] for key in ("domains", "subdomains", "ips", "asns", "certificates", "organizations")
+        report["summary"][key]
+        for key in ("domains", "subdomains", "ips", "asns", "certificates", "organizations")
     )
 
 

@@ -9,6 +9,7 @@ superset of ScanJobStatus (same COMPLETED/FAILED/TIMEOUT/CANCELLED meanings) so 
 models stay easy to reason about side by side; PENDING/ASSIGNED/RUNNING are this model's
 own pre-execution states (a ScanJob only ever exists once already QUEUED for execution).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -112,5 +113,7 @@ class Task(object):
         if include_metadata:
             # Excluded by default - may carry a live, non-JSON-safe object (see
             # core/distributed/coordinator.Coordinator.submit's `_target_obj`).
-            payload["metadata"] = {key: value for key, value in self.metadata.items() if not key.startswith("_")}
+            payload["metadata"] = {
+                key: value for key, value in self.metadata.items() if not key.startswith("_")
+            }
         return payload

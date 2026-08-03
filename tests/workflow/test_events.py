@@ -18,7 +18,13 @@ def test_all_subscribers_receive_every_emitted_event_in_order():
 
 
 def test_event_to_dict_carries_workflow_and_step_identity():
-    event = WorkflowEvent(type=EVENT_STEP_COMPLETED, workflow_id="WF-1", step_id="recon", message="done", data={"step_name": "Recon"})
+    event = WorkflowEvent(
+        type=EVENT_STEP_COMPLETED,
+        workflow_id="WF-1",
+        step_id="recon",
+        message="done",
+        data={"step_name": "Recon"},
+    )
     payload = event.to_dict()
     assert payload["workflow_id"] == "WF-1"
     assert payload["step_id"] == "recon"

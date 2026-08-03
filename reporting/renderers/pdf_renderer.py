@@ -73,12 +73,16 @@ class PDFRenderer(BaseRenderer):
         metadata = payload["metadata"]
         story.append(Paragraph("CyberRecon Security Assessment", styles["Title"]))
         story.append(Spacer(1, 12))
-        story.append(_key_value_table({
-            "Target": payload["target"],
-            "Report ID": metadata["report_id"],
-            "Generated": metadata["generated_at"],
-            "Tool": f"{metadata['tool']} v{metadata['version']}",
-        }))
+        story.append(
+            _key_value_table(
+                {
+                    "Target": payload["target"],
+                    "Report ID": metadata["report_id"],
+                    "Generated": metadata["generated_at"],
+                    "Tool": f"{metadata['tool']} v{metadata['version']}",
+                }
+            )
+        )
         story.append(PageBreak())
 
     def _executive_summary(self, story, styles, payload) -> None:
@@ -87,12 +91,16 @@ class PDFRenderer(BaseRenderer):
         story.append(Paragraph(summary.get("narrative", ""), styles["Normal"]))
         story.append(Paragraph(summary.get("trend_sentence", ""), styles["Normal"]))
         story.append(Spacer(1, 8))
-        story.append(_key_value_table({
-            "Security Score": f"{summary.get('security_score', '-')}/100",
-            "Grade": summary.get("grade"),
-            "Risk": summary.get("risk"),
-            "Trend": summary.get("trend"),
-        }))
+        story.append(
+            _key_value_table(
+                {
+                    "Security Score": f"{summary.get('security_score', '-')}/100",
+                    "Grade": summary.get("grade"),
+                    "Risk": summary.get("risk"),
+                    "Trend": summary.get("trend"),
+                }
+            )
+        )
         story.append(Spacer(1, 8))
         severity_counts = summary.get("severity_counts") or {}
         if severity_counts:
@@ -106,13 +114,17 @@ class PDFRenderer(BaseRenderer):
         posture_payload = payload["security_posture"] or {}
         posture = posture_payload.get("security_posture", {})
         story.append(Paragraph("Security Posture", styles["Heading1"]))
-        story.append(_key_value_table({
-            "Score": f"{posture.get('score', '-')}/100",
-            "Grade": posture.get("grade"),
-            "Risk": posture.get("risk"),
-            "Trend": posture.get("trend"),
-            "Decision Priority": posture.get("decision_priority"),
-        }))
+        story.append(
+            _key_value_table(
+                {
+                    "Score": f"{posture.get('score', '-')}/100",
+                    "Grade": posture.get("grade"),
+                    "Risk": posture.get("risk"),
+                    "Trend": posture.get("trend"),
+                    "Decision Priority": posture.get("decision_priority"),
+                }
+            )
+        )
         story.append(Spacer(1, 8))
         breakdown = posture_payload.get("breakdown") or []
         if breakdown:
@@ -143,11 +155,15 @@ class PDFRenderer(BaseRenderer):
         attack_surface = payload.get("attack_surface") or {}
         asset_summary = attack_surface.get("asset_summary") or {}
         story.append(Paragraph("Attack Surface", styles["Heading1"]))
-        story.append(_key_value_table({
-            "Host": asset_summary.get("host"),
-            "Open Ports": asset_summary.get("open_ports"),
-            "Technologies": asset_summary.get("technologies"),
-        }))
+        story.append(
+            _key_value_table(
+                {
+                    "Host": asset_summary.get("host"),
+                    "Open Ports": asset_summary.get("open_ports"),
+                    "Technologies": asset_summary.get("technologies"),
+                }
+            )
+        )
         top_risk_nodes = attack_surface.get("top_risk_nodes") or []
         if top_risk_nodes:
             story.append(Spacer(1, 8))
@@ -326,7 +342,9 @@ class PDFRenderer(BaseRenderer):
         tactic_summary = mitre.get("tactic_summary") or {}
         story.append(Paragraph("MITRE ATT&CK Mapping", styles["Heading1"]))
         if tactic_summary:
-            rows = [["Tactic", "Findings"]] + [[tactic, str(count)] for tactic, count in tactic_summary.items()]
+            rows = [["Tactic", "Findings"]] + [
+                [tactic, str(count)] for tactic, count in tactic_summary.items()
+            ]
             table = Table(rows, colWidths=[300, 200])
             table.setStyle(TABLE_STYLE)
             story.append(table)
@@ -355,14 +373,18 @@ class PDFRenderer(BaseRenderer):
         if historical.get("available"):
             story.append(Paragraph(historical.get("summary_sentence") or "", styles["Normal"]))
             story.append(Spacer(1, 8))
-            story.append(_key_value_table({
-                "Previous Risk": historical.get("previous_scan", {}).get("risk_score"),
-                "Current Risk": historical.get("current_scan", {}).get("risk_score"),
-                "Trend": historical.get("risk_trend", {}).get("trend"),
-                "New Findings": historical.get("new_findings_count"),
-                "Resolved Findings": historical.get("resolved_findings_count"),
-                "Persistent Findings": historical.get("persistent_findings_count"),
-            }))
+            story.append(
+                _key_value_table(
+                    {
+                        "Previous Risk": historical.get("previous_scan", {}).get("risk_score"),
+                        "Current Risk": historical.get("current_scan", {}).get("risk_score"),
+                        "Trend": historical.get("risk_trend", {}).get("trend"),
+                        "New Findings": historical.get("new_findings_count"),
+                        "Resolved Findings": historical.get("resolved_findings_count"),
+                        "Persistent Findings": historical.get("persistent_findings_count"),
+                    }
+                )
+            )
         else:
             story.append(Paragraph("Not enough scan history for this target yet.", styles["Normal"]))
         story.append(PageBreak())
@@ -373,7 +395,10 @@ class PDFRenderer(BaseRenderer):
         if recommendations:
             for index, rec in enumerate(recommendations, start=1):
                 story.append(
-                    Paragraph(f"{index}. <b>{rec.get('title', '-')}</b> - {rec.get('remediation', '-')}", styles["Normal"])
+                    Paragraph(
+                        f"{index}. <b>{rec.get('title', '-')}</b> - {rec.get('remediation', '-')}",
+                        styles["Normal"],
+                    )
                 )
         else:
             story.append(Paragraph("No recommendations available.", styles["Normal"]))
@@ -381,8 +406,12 @@ class PDFRenderer(BaseRenderer):
 
     def _appendix(self, story, styles, payload) -> None:
         story.append(Paragraph("Appendix", styles["Heading1"]))
-        story.append(_key_value_table({
-            "Report ID": payload["metadata"]["report_id"],
-            "Integrity Hash (SHA-256)": payload.get("integrity_hash"),
-            "Plugins Executed": len(payload.get("plugins") or []),
-        }))
+        story.append(
+            _key_value_table(
+                {
+                    "Report ID": payload["metadata"]["report_id"],
+                    "Integrity Hash (SHA-256)": payload.get("integrity_hash"),
+                    "Plugins Executed": len(payload.get("plugins") or []),
+                }
+            )
+        )

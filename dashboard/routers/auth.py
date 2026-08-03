@@ -1,6 +1,7 @@
 """Ders 47 item 4 - Authentication. POST /auth/login issues a JWT Bearer token; every
 other router's protected routes verify it via dashboard/dependencies.get_current_user.
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status

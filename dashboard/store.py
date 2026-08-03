@@ -8,6 +8,7 @@ kept at their exact pre-Ders-49 signatures and return shapes so every caller
 (dashboard/services/scan_service.py, dashboard/routers/*.py) needed zero changes. See
 [[project_ders_lessons]] for why this is a real swap, not a stub.
 """
+
 from __future__ import annotations
 
 import json

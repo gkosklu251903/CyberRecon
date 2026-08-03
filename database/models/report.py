@@ -5,6 +5,7 @@ download endpoints (dashboard/routers/reports.py, dashboard/routers/legacy.py) -
 table doesn't replace that, it's the queryable-by-format, one-row-per-file history on
 top of it, written alongside those columns by database/services/report_service.py.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -28,7 +29,9 @@ class Report(Base):
     __table_args__ = (UniqueConstraint("scan_id", "format", name="uq_report_scan_format"),)
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"), nullable=False, index=True)
+    scan_id: Mapped[str] = mapped_column(
+        ForeignKey("scans.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     format: Mapped[str] = mapped_column(String(10), nullable=False)
     path: Mapped[str] = mapped_column(String(500), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

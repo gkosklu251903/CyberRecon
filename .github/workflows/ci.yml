@@ -63,6 +63,10 @@ jobs:
       - name: Black format check
         run: black --check .
 
+      - name: mypy type check (informational - not yet a blocking gate, see ROADMAP.md)
+        run: mypy .
+        continue-on-error: true
+
   security:
     name: Security (Bandit + pip-audit)
     runs-on: ubuntu-latest

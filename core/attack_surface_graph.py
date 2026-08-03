@@ -72,4 +72,7 @@ class AttackSurfaceGraph:
         scored = [(node, self.score_node(graph, node.id)) for node in graph.all_nodes()]
         scored = [(node, score) for node, score in scored if score > 0]
         scored.sort(key=lambda pair: pair[1], reverse=True)
-        return [{"id": node.id, "type": node.type, "name": node.name, "score": score} for node, score in scored[:limit]]
+        return [
+            {"id": node.id, "type": node.type, "name": node.name, "score": score}
+            for node, score in scored[:limit]
+        ]

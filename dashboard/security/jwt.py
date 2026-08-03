@@ -4,10 +4,11 @@ A thin wrapper, not a reimplementation - PyJWT already handles base64url encodin
 signature verification, and `exp` expiry checking correctly; this module only adds
 CyberRecon's own claim shape (`sub`/`role`) and config-driven secret/algorithm/expiry.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 import jwt as pyjwt
 

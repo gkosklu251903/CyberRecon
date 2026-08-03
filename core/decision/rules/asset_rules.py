@@ -4,6 +4,7 @@ A database and a static image server don't deserve the same priority even with
 identical findings - Ders 38's CriticalityAnalyzer already scores that (0-100, stored on
 SurfaceAsset.criticality); this rule only turns it into an explainable reason.
 """
+
 from __future__ import annotations
 
 from typing import Any, List

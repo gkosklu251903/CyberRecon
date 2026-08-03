@@ -7,7 +7,12 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.ctf.evidence_manager import load_ctf_config
 from models.secret import SOURCE_CONFIG, SOURCE_HEADER, SOURCE_HTML, SOURCE_JAVASCRIPT
 
-DEFAULT_PATTERNS = [r"FLAG\{[^}]{1,200}\}", r"CTF\{[^}]{1,200}\}", r"HTB\{[^}]{1,200}\}", r"flag\{[^}]{1,200}\}"]
+DEFAULT_PATTERNS = [
+    r"FLAG\{[^}]{1,200}\}",
+    r"CTF\{[^}]{1,200}\}",
+    r"HTB\{[^}]{1,200}\}",
+    r"flag\{[^}]{1,200}\}",
+]
 DEFAULT_LOOSE_PATTERN = r"(?i)\bflag\b\s*[:=]\s*[\"']?([A-Za-z0-9_\-{}]{4,200})[\"']?"
 DEFAULT_MAX_JS_FILES = 15
 

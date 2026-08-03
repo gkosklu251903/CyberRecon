@@ -14,11 +14,11 @@ from core.config_loader import AppConfig, available_profiles, load_config
 from core.ctf.ctf_engine import CTFEngine
 from core.ctf.evidence_manager import EvidenceManager
 from core.decision.action_planner import ActionPlanner
-from core.distributed.coordinator import Coordinator, load_distributed_config
-from core.distributed.worker import WorkerNode
 from core.decision.decision_context import DecisionContext
 from core.decision.decision_engine import DecisionEngine, load_decisions, save_decisions
 from core.decision.explanation_engine import ExplanationEngine
+from core.distributed.coordinator import Coordinator, load_distributed_config
+from core.distributed.worker import WorkerNode
 from core.history.history_manager import HistoryManager
 from core.logger import console, set_level
 from core.logger import warning as log_warning
@@ -71,9 +71,7 @@ def _parse_ports(value: str) -> list[int] | None:
     return sorted(set(ports)) if ports else None
 
 
-def _build_plugin_manager(
-    config: AppConfig, only: list[str], disabled: list[str]
-) -> Optional[PluginManager]:
+def _build_plugin_manager(config: AppConfig, only: list[str], disabled: list[str]) -> Optional[PluginManager]:
     """Ders 35 item 15's `--plugin`/`--disable-plugin` scan flags - loaded once here so
     both the single- and multi-target scan paths apply the same per-run filtering on top
     of config/plugins.yaml's persistent enable/disable state."""
@@ -317,7 +315,9 @@ def scan(
     scope_manager = None
     if config.scan.allowed_domains:
         scope_manager = ScopeManager(
-            ScopeConfig(allowed_domains=config.scan.allowed_domains, allow_subdomains=config.scan.allow_subdomains)
+            ScopeConfig(
+                allowed_domains=config.scan.allowed_domains, allow_subdomains=config.scan.allow_subdomains
+            )
         )
 
     orchestrator = ScanOrchestrator(scope_manager=scope_manager)
@@ -1007,7 +1007,9 @@ def _print_security_posture(security_posture: dict[str, Any]) -> None:
     breakdown, so a CLI user sees *why* the score is what it is without opening the
     JSON/HTML report."""
     posture = security_posture.get("security_posture", {})
-    grade_style = {"A": "green", "B": "green", "C": "yellow", "D": "red", "F": "red"}.get(posture.get("grade"), "white")
+    grade_style = {"A": "green", "B": "green", "C": "yellow", "D": "red", "F": "red"}.get(
+        posture.get("grade"), "white"
+    )
 
     table = Table(title="Security Posture")
     table.add_column("Field")
@@ -1027,7 +1029,9 @@ def _print_risk_trend(historical: dict[str, Any]) -> None:
     least two recorded scans. Silently does nothing on a target's first-ever scan -
     there's no trend to show yet, and pretending otherwise would be misleading."""
     trend = historical.get("risk_trend", {})
-    trend_style = {"IMPROVING": "green", "DEGRADING": "red", "STABLE": "yellow"}.get(trend.get("trend"), "white")
+    trend_style = {"IMPROVING": "green", "DEGRADING": "red", "STABLE": "yellow"}.get(
+        trend.get("trend"), "white"
+    )
 
     table = Table(title="Risk Trend")
     table.add_column("Field")
@@ -1092,7 +1096,9 @@ def _scan_multi_target(
         console.print(f"{icon} {job.target.host}{suffix}")
 
     worker = Worker(scan_fn=_scan_one, timeout=parallel_cfg.timeout)
-    retry_manager = RetryManager(worker=worker, max_attempts=retry_attempts, enabled=parallel_cfg.retry.enabled)
+    retry_manager = RetryManager(
+        worker=worker, max_attempts=retry_attempts, enabled=parallel_cfg.retry.enabled
+    )
     executor = ParallelExecutor(
         retry_manager=retry_manager,
         max_workers=workers,
@@ -1205,7 +1211,6 @@ def _scan_multi_target(
 @app.command()
 def version() -> None:
     show_banner()
-    console.print("[green]CyberRecon 3.0.0-alpha[/green]")
 
 
 plugins_app = typer.Typer(help="Manage CyberRecon plugins (Ders 35 item 15).")
@@ -1512,8 +1517,7 @@ def _print_attack_surface(surface: Any) -> None:
 def vulnerabilities_command(
     target: str = typer.Argument(
         ...,
-        help="Target to assess, or the literal 'update' to refresh the local CVE cache "
-        "(Ders 39 item 25).",
+        help="Target to assess, or the literal 'update' to refresh the local CVE cache " "(Ders 39 item 25).",
     ),
     ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
     port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
@@ -1668,17 +1672,25 @@ def secrets_command(
 
     credentials = secret_intelligence.get("credentials", [])
     if credentials:
-        console.print(f"[yellow]Credential Pairs found: {len(credentials)}[/yellow] (username + secret together)")
+        console.print(
+            f"[yellow]Credential Pairs found: {len(credentials)}[/yellow] (username + secret together)"
+        )
 
     duplicate_count = secret_intelligence.get("duplicate_count", 0)
     if duplicate_count:
-        console.print(f"[dim]{duplicate_count} duplicate occurrence(s) folded into the candidates above.[/dim]")
+        console.print(
+            f"[dim]{duplicate_count} duplicate occurrence(s) folded into the candidates above.[/dim]"
+        )
 
 
 ctf_app = typer.Typer(help="CTF Progress & Evidence Intelligence (Ders 41).")
 app.add_typer(ctf_app, name="ctf")
 
-STAGE_ICON = {"COMPLETED": "[green]✓[/green]", "IN_PROGRESS": "[yellow]…[/yellow]", "NOT_STARTED": "[dim]○[/dim]"}
+STAGE_ICON = {
+    "COMPLETED": "[green]✓[/green]",
+    "IN_PROGRESS": "[yellow]…[/yellow]",
+    "NOT_STARTED": "[dim]○[/dim]",
+}
 
 
 def _progress_bar(percent: int, width: int = 20) -> str:
@@ -1760,7 +1772,12 @@ def _build_ctf_inputs(job_target, result: Dict[str, Any]):
     )
     vulnerability_matches = VulnerabilityEngine().correlate_from_scan(attack_surface, result)
     flag_candidates = result.get("flag_detection", {}).get("flags", [])
-    return attack_surface, secret_intelligence, [match.to_dict() for match in vulnerability_matches], flag_candidates
+    return (
+        attack_surface,
+        secret_intelligence,
+        [match.to_dict() for match in vulnerability_matches],
+        flag_candidates,
+    )
 
 
 def _run_ctf_scan(target: str, ports: str, port_range: str, session_id: Optional[str]) -> None:
@@ -1832,7 +1849,9 @@ def ctf_resume(
 
 @ctf_app.command("chain")
 def ctf_chain(
-    session_id: Optional[str] = typer.Argument(None, help="Session id (defaults to the most recently updated one)."),
+    session_id: Optional[str] = typer.Argument(
+        None, help="Session id (defaults to the most recently updated one)."
+    ),
 ) -> None:
     """Ders 41 item 29's Evidence Chain - "this evidence led to that one"."""
     show_banner()
@@ -1861,7 +1880,9 @@ def ctf_chain(
 
 @ctf_app.command("flags")
 def ctf_flags(
-    session_id: Optional[str] = typer.Argument(None, help="Session id (defaults to the most recently updated one)."),
+    session_id: Optional[str] = typer.Argument(
+        None, help="Session id (defaults to the most recently updated one)."
+    ),
 ) -> None:
     """Ders 41 item 30's Flag Candidates - masked values only, never the flag itself."""
     show_banner()
@@ -1890,9 +1911,7 @@ ctf_app.add_typer(evidence_app, name="evidence")
 @evidence_app.command("add")
 def ctf_evidence_add(
     description: str = typer.Option(..., "--description", help="What was found."),
-    type: str = typer.Option(
-        ..., "--type", help=f"Evidence type: one of {', '.join(EVIDENCE_TYPES)}."
-    ),
+    type: str = typer.Option(..., "--type", help=f"Evidence type: one of {', '.join(EVIDENCE_TYPES)}."),
     session_id: Optional[str] = typer.Option(
         None, "--session", help="Session id (defaults to the most recently updated one)."
     ),
@@ -2007,7 +2026,9 @@ def privilege_analyze(
             console.print(f"[red]No CTF session found with id {session_id!r}.[/red]")
             raise typer.Exit(code=1)
         ctf_engine.build_session(
-            session.target, session_id=session_id, privilege_indicators=[indicator.to_dict() for indicator in indicators]
+            session.target,
+            session_id=session_id,
+            privilege_indicators=[indicator.to_dict() for indicator in indicators],
         )
         console.print(f"\n[dim]Attached {len(indicators)} indicator(s) to session {session_id}.[/dim]")
 
@@ -2067,7 +2088,13 @@ def _print_decision_dashboard(decisions: list) -> None:
     table.add_column("Title")
     for decision in decisions:
         style = DECISION_PRIORITY_STYLE.get(decision.priority, "white")
-        table.add_row(f"[{style}]{decision.priority}[/{style}]", decision.id, str(decision.score), decision.category, decision.title)
+        table.add_row(
+            f"[{style}]{decision.priority}[/{style}]",
+            decision.id,
+            str(decision.score),
+            decision.category,
+            decision.title,
+        )
     console.print(table)
     console.print(f"\n[bold]Total Decisions:[/bold] {len(decisions)}")
 
@@ -2201,7 +2228,9 @@ def decision_analyze(
     _print_decision_dashboard(decisions)
 
     if output_format == "json":
-        console.print_json(json.dumps({"decisions": [decision.to_dict() for decision in decisions]}, ensure_ascii=False))
+        console.print_json(
+            json.dumps({"decisions": [decision.to_dict() for decision in decisions]}, ensure_ascii=False)
+        )
 
     if report:
         formats = list(REPORT_RENDERERS) if report == "all" else [report]
@@ -2237,7 +2266,9 @@ def decision_explain(
     show_banner()
     decisions = load_decisions(target)
     if not decisions:
-        console.print(f"[red]No stored decisions for {target!r}. Run 'decision analyze {target}' first.[/red]")
+        console.print(
+            f"[red]No stored decisions for {target!r}. Run 'decision analyze {target}' first.[/red]"
+        )
         raise typer.Exit(code=1)
     decision = next((item for item in decisions if item.id == decision_id), None)
     if decision is None:
@@ -2255,7 +2286,9 @@ def decision_next(
     show_banner()
     decisions = load_decisions(target)
     if not decisions:
-        console.print(f"[red]No stored decisions for {target!r}. Run 'decision analyze {target}' first.[/red]")
+        console.print(
+            f"[red]No stored decisions for {target!r}. Run 'decision analyze {target}' first.[/red]"
+        )
         raise typer.Exit(code=1)
 
     console.print(Panel("Next Recommended Analysis", title="CyberRecon Decision Engine"))
@@ -2278,7 +2311,9 @@ WORKFLOW_STEP_ICON = {
 
 def _print_workflow_dashboard(state: WorkflowState) -> None:
     """Item 14's Terminal Dashboard."""
-    console.print(Panel(f"Target: {state.target}\nWorkflow: {state.workflow_id}", title="CyberRecon Workflow"))
+    console.print(
+        Panel(f"Target: {state.target}\nWorkflow: {state.workflow_id}", title="CyberRecon Workflow")
+    )
 
     summary = state.summary()
     total = summary["total_steps"] or 1
@@ -2354,7 +2389,9 @@ def _run_workflow(target: str, configuration: Dict[str, Any], output_format: str
     if state.status == "FAILED":
         raise typer.Exit(code=1)
     if state.status == "CANCELLED":
-        console.print("[yellow]Workflow cancelled - partial state saved. Use 'workflow resume' to continue.[/yellow]")
+        console.print(
+            "[yellow]Workflow cancelled - partial state saved. Use 'workflow resume' to continue.[/yellow]"
+        )
         raise typer.Exit(code=130)
 
 
@@ -2364,13 +2401,17 @@ def workflow_run(
     ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
     port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
     privilege_evidence: Optional[Path] = typer.Option(
-        None, "--privilege-evidence", help="Optional evidence file/directory to also run Privilege Intelligence."
+        None,
+        "--privilege-evidence",
+        help="Optional evidence file/directory to also run Privilege Intelligence.",
     ),
     local_privilege: bool = typer.Option(
         False, "--local-privilege", help="Also safely read-only analyze this local machine (off by default)."
     ),
     offline: bool = typer.Option(
-        True, "--offline/--online", help="Vulnerability correlation stays offline (local CVE cache only) by default."
+        True,
+        "--offline/--online",
+        help="Vulnerability correlation stays offline (local CVE cache only) by default.",
     ),
     report_formats: str = typer.Option("json", "--report-formats", help="Comma-separated: json,html,pdf."),
     report_dir: Path = typer.Option(Path("reports"), help="Directory to save the generated report(s)."),
@@ -2395,7 +2436,9 @@ def workflow_run(
 
 @workflow_app.command("resume")
 def workflow_resume(
-    target: Optional[str] = typer.Argument(None, help="Target to resume (defaults to the most recently run one)."),
+    target: Optional[str] = typer.Argument(
+        None, help="Target to resume (defaults to the most recently run one)."
+    ),
     output_format: str = typer.Option("table", "--format", help="table or json."),
 ) -> None:
     """Item 8 - resumes the last checkpointed run for this target. Recon is skipped
@@ -2409,7 +2452,9 @@ def workflow_resume(
 
 @workflow_app.command("status")
 def workflow_status(
-    target: Optional[str] = typer.Argument(None, help="Target to inspect (defaults to the most recently run one)."),
+    target: Optional[str] = typer.Argument(
+        None, help="Target to inspect (defaults to the most recently run one)."
+    ),
     output_format: str = typer.Option("table", "--format", help="table or json."),
 ) -> None:
     """Item 13/14 - shows the last checkpointed run's dashboard without running
@@ -2430,7 +2475,9 @@ def workflow_status(
 
 @workflow_app.command("cancel")
 def workflow_cancel(
-    target: Optional[str] = typer.Argument(None, help="Target to cancel (defaults to the most recently run one)."),
+    target: Optional[str] = typer.Argument(
+        None, help="Target to cancel (defaults to the most recently run one)."
+    ),
 ) -> None:
     """Item 12/13 - requests cancellation of an in-flight `workflow run`, in this
     process or another one, via a checkpoint-directory sentinel file a running engine
@@ -2486,7 +2533,9 @@ def _print_cluster_dashboard(cluster: Dict[str, Any]) -> None:
 @cluster_app.command("coordinator")
 def cluster_coordinator(
     targets: list[str] = typer.Argument(..., help="One or more targets to scan across the cluster."),
-    workers: int = typer.Option(0, "--workers", help="Worker node count (default: config/distributed.yaml's `workers`)."),
+    workers: int = typer.Option(
+        0, "--workers", help="Worker node count (default: config/distributed.yaml's `workers`)."
+    ),
     module: str = typer.Option("scan", help="Label recorded on each Task (informational today)."),
     timeout: float = typer.Option(300.0, "--timeout", help="Max seconds to wait for the whole cluster run."),
     output_format: str = typer.Option("table", "--format", help="table or json."),
@@ -2581,7 +2630,9 @@ def cluster_status(output_format: str = typer.Option("table", "--format", help="
 
     _print_cluster_dashboard(payload.get("cluster", {}))
     result = payload.get("result", {})
-    console.print(f"\n[bold]Completed:[/bold] {result.get('completed', 0)}  [bold]Failed:[/bold] {result.get('failed', 0)}")
+    console.print(
+        f"\n[bold]Completed:[/bold] {result.get('completed', 0)}  [bold]Failed:[/bold] {result.get('failed', 0)}"
+    )
 
     if output_format == "json":
         console.print_json(json.dumps(payload, ensure_ascii=False))
@@ -2613,8 +2664,12 @@ app.add_typer(api_app, name="api")
 
 @api_app.command("start")
 def api_start(
-    host: Optional[str] = typer.Option(None, help="Interface to bind to (default: config/api.yaml's `api.host`)."),
-    port: Optional[int] = typer.Option(None, help="Port to serve on (default: config/api.yaml's `api.port`)."),
+    host: Optional[str] = typer.Option(
+        None, help="Interface to bind to (default: config/api.yaml's `api.host`)."
+    ),
+    port: Optional[int] = typer.Option(
+        None, help="Port to serve on (default: config/api.yaml's `api.port`)."
+    ),
     reload: bool = typer.Option(False, help="Auto-reload on source changes (development only)."),
 ) -> None:
     """Item 21's `python main.py api start` - the same FastAPI app the `dashboard`
@@ -2628,5 +2683,7 @@ def api_start(
     config = load_api_config()
     resolved_host = host or config.get("api", {}).get("host", DEFAULT_HOST)
     resolved_port = port or config.get("api", {}).get("port", DEFAULT_PORT)
-    console.print(f"[dim]Starting CyberRecon API on http://{resolved_host}:{resolved_port} (docs at /docs)[/dim]")
+    console.print(
+        f"[dim]Starting CyberRecon API on http://{resolved_host}:{resolved_port} (docs at /docs)[/dim]"
+    )
     run_dashboard(host=resolved_host, port=resolved_port, reload=reload)

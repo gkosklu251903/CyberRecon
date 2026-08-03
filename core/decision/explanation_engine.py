@@ -4,6 +4,7 @@ The engine never just says "Priority: HIGH" - it shows the ranked list of rule
 contributions that produced that number (item 32's `decision explain D-001`), so the
 decision stays auditable instead of a black box.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional

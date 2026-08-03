@@ -4,9 +4,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from core.workflow.workflow_context import WorkflowContext
 from core.workflow.workflow_engine import WorkflowEngine
 from core.workflow.workflow_executor import StepResult, WorkflowStepError
-from core.workflow.workflow_context import WorkflowContext
 from core.workflow.workflow_state import StepState, WorkflowState
 
 
@@ -35,7 +35,9 @@ class ScriptedExecutor(object):
 
 def _state(step_ids):
     return WorkflowState(
-        workflow_id="WF-TEST", target="example.com", steps={sid: StepState(id=sid, name=sid) for sid in step_ids}
+        workflow_id="WF-TEST",
+        target="example.com",
+        steps={sid: StepState(id=sid, name=sid) for sid in step_ids},
     )
 
 
@@ -90,9 +92,7 @@ def test_step_exceeding_its_timeout_is_marked_failed():
         return StepResult()
 
     executor = ScriptedExecutor({"a": [_slow]})
-    config = _single_step_config(
-        timeout={"enabled": True, "default_seconds": 0.05}, retry={"enabled": False}
-    )
+    config = _single_step_config(timeout={"enabled": True, "default_seconds": 0.05}, retry={"enabled": False})
     engine = WorkflowEngine(config=config, executor=executor, sleep_fn=lambda seconds: None)
     state = engine.run(WorkflowContext(target="example.com"), _state(["a"]))
 

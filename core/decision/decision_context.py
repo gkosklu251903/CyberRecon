@@ -6,6 +6,7 @@ separate positional argument through the whole decision pipeline (correlation, r
 scoring, explanation, action planning), they're bundled once into a single
 DecisionContext so a new collaborator can pull only what it needs.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

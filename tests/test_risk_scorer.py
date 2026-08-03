@@ -71,7 +71,10 @@ def test_explanation_only_lists_contributing_factors():
 def test_correlation_reason_appears_in_correlation_factor_label():
     finding = {"severity": "Medium", "confidence": 70, "category": "API"}
     risk = _scorer().score(
-        finding, exposure="INTERNET", correlation_points=20, correlation_reasons=["a public API with auth issues"]
+        finding,
+        exposure="INTERNET",
+        correlation_points=20,
+        correlation_reasons=["a public API with auth issues"],
     )
 
     correlation_factor = next(f for f in risk.factors if f.name == "correlation")

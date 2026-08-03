@@ -9,6 +9,7 @@ Python can't force-stop a thread - just no longer waited on) once its budget is 
 it can never block the rest of a scan or workflow (Ders 45's explicit safety goal:
 "Hatalı bir plugin, tüm CyberRecon'u durdurmamalıdır").
 """
+
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor

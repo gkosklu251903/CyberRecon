@@ -37,7 +37,12 @@ class PassiveReconCollector:
         for address, hostname in (network_report.get("reverse_dns") or {}).items():
             if hostname:
                 raw.append(
-                    RawAsset(type="subdomain", value=hostname, source="reverse_dns", attributes={"resolved_ip": address})
+                    RawAsset(
+                        type="subdomain",
+                        value=hostname,
+                        source="reverse_dns",
+                        attributes={"resolved_ip": address},
+                    )
                 )
 
         for ip_entry in threat_intel_report.get("ip", []) or []:

@@ -4,6 +4,7 @@ Same resilience convention every prior ders' loader already uses: a missing file
 degrades to `{}` / `.get(..., default)` rather than raising, so the API still starts
 (with sane defaults) even if config/api.yaml is deleted or incomplete.
 """
+
 from __future__ import annotations
 
 import os

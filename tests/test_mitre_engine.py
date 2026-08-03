@@ -7,8 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.mitre_engine import MitreEngine
 from core.mitre_mapper import MitreMapper
 
-TECHNIQUES_YAML = textwrap.dedent(
-    """
+TECHNIQUES_YAML = textwrap.dedent("""
     - id: T1046
       name: Network Service Discovery
       tactic: Discovery
@@ -19,8 +18,7 @@ TECHNIQUES_YAML = textwrap.dedent(
       tactic: Credential Access
       description: Test technique.
       references: []
-    """
-)
+    """)
 
 
 def _make_mapper(tmp_path: Path) -> MitreMapper:

@@ -10,7 +10,13 @@ CONFIG = {
     "high_privilege_groups": {"windows": ["Administrators"]},
     "elevated_contexts": {"windows": ["SYSTEM", "LocalSystem"]},
     "sensitive_paths": {"windows": ["C:\\Windows\\System32"]},
-    "analyzers": {"users": True, "groups": True, "permissions": True, "services": True, "scheduled_tasks": True},
+    "analyzers": {
+        "users": True,
+        "groups": True,
+        "permissions": True,
+        "services": True,
+        "scheduled_tasks": True,
+    },
 }
 
 
@@ -93,7 +99,10 @@ def test_always_install_elevated_registry_key_is_flagged():
     candidates = analyzer.analyze(
         {
             "registry": [
-                {"key": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Installer\\AlwaysInstallElevated", "value": 1}
+                {
+                    "key": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Installer\\AlwaysInstallElevated",
+                    "value": 1,
+                }
             ]
         }
     )
@@ -108,7 +117,10 @@ def test_registry_key_with_unexpected_value_is_not_flagged():
     candidates = analyzer.analyze(
         {
             "registry": [
-                {"key": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Installer\\AlwaysInstallElevated", "value": 0}
+                {
+                    "key": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Installer\\AlwaysInstallElevated",
+                    "value": 0,
+                }
             ]
         }
     )

@@ -1,5 +1,6 @@
 """Ders 47 item 5 - Health Endpoint. Public, no auth - a load balancer/orchestrator
 health check must never need a token."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter

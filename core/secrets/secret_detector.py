@@ -66,7 +66,12 @@ _PASSWORD_PATTERN = re.compile(r"(?i)\b(?:password|passwd|pwd)[\"']?\s*[:=]\s*[\
 # span already claimed by a specific pattern (AWS/Slack/Stripe/JWT/private key/...) is
 # never re-captured by a weaker generic `key=value` pattern lower in the list.
 SECRET_PATTERNS: List[Dict[str, Any]] = [
-    {"name": "AWS Access Key ID", "type": API_KEY, "tier": "specific", "pattern": re.compile(r"AKIA[0-9A-Z]{16}")},
+    {
+        "name": "AWS Access Key ID",
+        "type": API_KEY,
+        "tier": "specific",
+        "pattern": re.compile(r"AKIA[0-9A-Z]{16}"),
+    },
     {
         "name": "AWS Secret Access Key",
         "type": API_KEY,
@@ -119,7 +124,9 @@ SECRET_PATTERNS: List[Dict[str, Any]] = [
         "name": "Database Connection String",
         "type": CONNECTION_STRING,
         "tier": "structural",
-        "pattern": re.compile(r"(?i)\b(?:mongodb(?:\+srv)?|mysql|postgres(?:ql)?|redis|amqp)://[^\s\"'<>]{6,200}"),
+        "pattern": re.compile(
+            r"(?i)\b(?:mongodb(?:\+srv)?|mysql|postgres(?:ql)?|redis|amqp)://[^\s\"'<>]{6,200}"
+        ),
     },
     {
         "name": "Bearer Token",
@@ -133,14 +140,18 @@ SECRET_PATTERNS: List[Dict[str, Any]] = [
         "type": DATABASE_CREDENTIAL,
         "tier": "structural",
         "group": 1,
-        "pattern": re.compile(r"(?i)\b(?:db|database)[_-]?(?:password|pass|pwd)[\"']?\s*[:=]\s*[\"']?([^\s\"';,]{4,64})[\"']?"),
+        "pattern": re.compile(
+            r"(?i)\b(?:db|database)[_-]?(?:password|pass|pwd)[\"']?\s*[:=]\s*[\"']?([^\s\"';,]{4,64})[\"']?"
+        ),
     },
     {
         "name": "API Key Assignment",
         "type": API_KEY,
         "tier": "generic",
         "group": 1,
-        "pattern": re.compile(r"(?i)\b(?:api[_-]?key|apikey)[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_\-]{16,64})[\"']?"),
+        "pattern": re.compile(
+            r"(?i)\b(?:api[_-]?key|apikey)[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_\-]{16,64})[\"']?"
+        ),
     },
     {
         "name": "Access Token Assignment",
@@ -154,7 +165,9 @@ SECRET_PATTERNS: List[Dict[str, Any]] = [
         "type": AUTH_TOKEN,
         "tier": "generic",
         "group": 1,
-        "pattern": re.compile(r"(?i)\bauth(?:orization)?[_-]?token[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_\-.]{16,128})[\"']?"),
+        "pattern": re.compile(
+            r"(?i)\bauth(?:orization)?[_-]?token[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_\-.]{16,128})[\"']?"
+        ),
     },
     {
         "name": "Password Assignment",
@@ -168,7 +181,9 @@ SECRET_PATTERNS: List[Dict[str, Any]] = [
         "type": GENERIC_SECRET,
         "tier": "generic",
         "group": 1,
-        "pattern": re.compile(r"(?i)\b(?:secret|token|key)[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9\-_+/=]{12,64})[\"']?"),
+        "pattern": re.compile(
+            r"(?i)\b(?:secret|token|key)[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9\-_+/=]{12,64})[\"']?"
+        ),
     },
 ]
 
@@ -178,7 +193,9 @@ SECRET_PATTERNS: List[Dict[str, Any]] = [
 # still a hex/word character, so no boundary exists there).
 HASH_PATTERN = re.compile(r"\b[a-fA-F0-9]{32}\b|\b[a-fA-F0-9]{40}\b|\b[a-fA-F0-9]{64}\b|\b[a-fA-F0-9]{128}\b")
 
-USERNAME_PATTERN = re.compile(r"(?i)\b(?:username|user|login|uname)[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_.\-@]{2,40})[\"']?")
+USERNAME_PATTERN = re.compile(
+    r"(?i)\b(?:username|user|login|uname)[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_.\-@]{2,40})[\"']?"
+)
 
 
 def shannon_entropy(value: str) -> float:
@@ -288,7 +305,15 @@ class SecretDetector:
                     continue
                 claimed_spans.append(span)
                 candidates.append(
-                    self._build_candidate(value, spec["type"], "generic" if spec["type"] == HASH else spec["tier"], source, location_label, text, span[0])
+                    self._build_candidate(
+                        value,
+                        spec["type"],
+                        "generic" if spec["type"] == HASH else spec["tier"],
+                        source,
+                        location_label,
+                        text,
+                        span[0],
+                    )
                 )
 
         for match in HASH_PATTERN.finditer(text):
@@ -297,12 +322,21 @@ class SecretDetector:
                 continue
             value = match.group(0)
             claimed_spans.append(span)
-            candidates.append(self._build_candidate(value, HASH, "generic", source, location_label, text, span[0]))
+            candidates.append(
+                self._build_candidate(value, HASH, "generic", source, location_label, text, span[0])
+            )
 
         credentials.extend(self._find_credential_pairs(text, source, location_label))
 
     def _build_candidate(
-        self, value: str, secret_type: str, tier: str, source: str, location_label: str, text: str, start_offset: int
+        self,
+        value: str,
+        secret_type: str,
+        tier: str,
+        source: str,
+        location_label: str,
+        text: str,
+        start_offset: int,
     ) -> RawCandidate:
         line_number = text.count("\n", 0, start_offset) + 1
         return RawCandidate(

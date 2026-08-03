@@ -8,6 +8,7 @@ table is the persistence half item 4 asks for - a queryable, restart-surviving r
 who exists - seeded from the same YAML by database/seed.py rather than the two ever
 being expected to diverge.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

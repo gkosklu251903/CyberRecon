@@ -2,6 +2,7 @@
 else, so a single `Base.metadata` (used by both `init_db()`'s create_all and Alembic's
 autogenerate, see database/migrations/env.py) always sees every table.
 """
+
 from __future__ import annotations
 
 import uuid

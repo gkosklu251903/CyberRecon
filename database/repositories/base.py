@@ -7,6 +7,7 @@ database/session.py's `session_scope()`/`get_db()`'s job, so a service composing
 several repository calls in one function still gets one atomic transaction (item 12's
 whole reason to have a Service layer on top of this one).
 """
+
 from __future__ import annotations
 
 from typing import Any, Generic, List, Optional, Type, TypeVar

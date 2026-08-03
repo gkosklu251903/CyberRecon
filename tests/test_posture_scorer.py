@@ -5,7 +5,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.posture.posture_scorer import PostureScorer
 
-CONFIG = {"weights": {"risk": 25, "critical": 20, "persistence": 15, "exposure": 15, "correlation": 10, "trend": 15}}
+CONFIG = {
+    "weights": {"risk": 25, "critical": 20, "persistence": 15, "exposure": 15, "correlation": 10, "trend": 15}
+}
 
 
 def test_perfect_inputs_score_100():

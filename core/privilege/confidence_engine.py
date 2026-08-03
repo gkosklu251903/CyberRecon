@@ -5,7 +5,11 @@ from typing import Any, Dict, List, Optional
 from core.privilege.permission_analyzer import load_privilege_config
 from models.privilege_indicator import CONFIDENCE_HIGH, CONFIDENCE_LOW, CONFIDENCE_MEDIUM
 
-DEFAULT_SCORES = {"direct_evidence_and_known_risk": 0.90, "direct_evidence_only": 0.65, "inferred_evidence": 0.35}
+DEFAULT_SCORES = {
+    "direct_evidence_and_known_risk": 0.90,
+    "direct_evidence_only": 0.65,
+    "inferred_evidence": 0.35,
+}
 DEFAULT_BANDS = [
     {"min": 0.75, "label": CONFIDENCE_HIGH},
     {"min": 0.45, "label": CONFIDENCE_MEDIUM},

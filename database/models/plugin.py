@@ -7,6 +7,7 @@ manager instance, not future ones." This table is what closes that gap - a row's
 `enabled` here overrides the YAML default and survives a process restart; see
 database/services/plugin_service.py for how the two are merged.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

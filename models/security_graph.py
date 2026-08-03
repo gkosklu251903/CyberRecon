@@ -30,7 +30,9 @@ class SecurityGraph:
         if node_id not in self.graph.nodes:
             return None
         data = self.graph.nodes[node_id]
-        return GraphNode(id=node_id, type=data["type"], name=data["name"], attributes=data.get("attributes", {}))
+        return GraphNode(
+            id=node_id, type=data["type"], name=data["name"], attributes=data.get("attributes", {})
+        )
 
     def nodes_by_type(self, node_type: str) -> List[GraphNode]:
         return [

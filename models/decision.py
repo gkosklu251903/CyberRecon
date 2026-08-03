@@ -5,10 +5,11 @@ instruction to exploit anything. It is produced by correlating evidence/vulnerab
 secrets/privilege indicators for one asset (or the target as a whole) into a single
 scored, explainable recommendation (item 3).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 # Item 4 - the closed vocabulary of decision categories.
 CATEGORY_RECON = "RECON"

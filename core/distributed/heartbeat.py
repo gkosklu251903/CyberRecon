@@ -8,6 +8,7 @@ HeartbeatMonitor.sweep() is called periodically and marks any node that hasn't b
 heard from within `timeout_seconds` OFFLINE, so the Scheduler (item 12) stops sending it
 new work.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

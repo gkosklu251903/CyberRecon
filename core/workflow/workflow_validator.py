@@ -5,6 +5,7 @@ permissions, and required third-party dependencies. Anything it finds is reporte
 to the caller (CLI/manager) so the user is told exactly what's missing rather than
 hitting a stack trace three steps into a run.
 """
+
 from __future__ import annotations
 
 import importlib.util

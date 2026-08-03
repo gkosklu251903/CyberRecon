@@ -15,7 +15,12 @@ CONFIG = {
         "context_keywords": ["authorization", "bearer", "api_key", "password", ".env"],
         "max_js_files": 15,
     },
-    "masking": {"enabled": True, "visible_prefix": 4, "visible_suffix": 4, "full_redact_types": ["PRIVATE_KEY", "SSH_KEY"]},
+    "masking": {
+        "enabled": True,
+        "visible_prefix": 4,
+        "visible_suffix": 4,
+        "full_redact_types": ["PRIVATE_KEY", "SSH_KEY"],
+    },
     "fingerprint": {"algorithm": "sha256"},
     "confidence": {
         "minimum": 0.30,
@@ -98,11 +103,17 @@ def test_correlate_risk_uses_web_app_exposure_and_criticality():
 
     high_value_asset = AttackSurface(
         target="admin.example.com",
-        assets=[SurfaceAsset(id="WEB_APP:admin", type=WEB_APP, value="admin.example.com", exposure=95, criticality=90)],
+        assets=[
+            SurfaceAsset(
+                id="WEB_APP:admin", type=WEB_APP, value="admin.example.com", exposure=95, criticality=90
+            )
+        ],
     )
     low_value_asset = AttackSurface(
         target="dev.example.com",
-        assets=[SurfaceAsset(id="WEB_APP:dev", type=WEB_APP, value="dev.example.com", exposure=30, criticality=20)],
+        assets=[
+            SurfaceAsset(id="WEB_APP:dev", type=WEB_APP, value="dev.example.com", exposure=30, criticality=20)
+        ],
     )
 
     high_result = engine.correlate_risk(result, high_value_asset)

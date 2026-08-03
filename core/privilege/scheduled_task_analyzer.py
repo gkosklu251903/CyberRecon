@@ -28,7 +28,9 @@ class ScheduledTaskAnalyzer:
     raw evidence shape is the only thing that differs per platform."""
 
     def __init__(
-        self, config: Optional[Dict[str, Any]] = None, permission_analyzer: Optional[PermissionAnalyzer] = None
+        self,
+        config: Optional[Dict[str, Any]] = None,
+        permission_analyzer: Optional[PermissionAnalyzer] = None,
     ) -> None:
         self.config = config if config is not None else load_privilege_config()
         self.permission_analyzer = permission_analyzer or PermissionAnalyzer(self.config)

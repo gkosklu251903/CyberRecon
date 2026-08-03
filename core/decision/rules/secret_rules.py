@@ -5,6 +5,7 @@ that merely *looks* like a secret - both are already captured upstream by Secret
 confidence/severity/risk_score, so here too the rule only narrates the worst secret on
 this asset-group rather than re-deriving its risk.
 """
+
 from __future__ import annotations
 
 from typing import Any, List

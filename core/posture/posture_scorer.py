@@ -5,7 +5,14 @@ from typing import Any, Dict, List, Optional, Tuple
 from core.posture.posture_analyzer import load_posture_config
 from models.posture_score import PostureFactor
 
-DEFAULT_WEIGHTS = {"risk": 25, "critical": 20, "persistence": 15, "exposure": 15, "correlation": 10, "trend": 15}
+DEFAULT_WEIGHTS = {
+    "risk": 25,
+    "critical": 20,
+    "persistence": 15,
+    "exposure": 15,
+    "correlation": 10,
+    "trend": 15,
+}
 
 
 class PostureScorer:

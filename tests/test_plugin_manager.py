@@ -17,7 +17,10 @@ class _EchoPlugin(Plugin):
     version = "1.0.0"
 
     def run(self, context):
-        return {"data": {"target": context.target}, "findings": [{"title": "Echo Finding", "severity": "Info"}]}
+        return {
+            "data": {"target": context.target},
+            "findings": [{"title": "Echo Finding", "severity": "Info"}],
+        }
 
 
 class _StringPlugin(Plugin):

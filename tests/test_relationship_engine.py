@@ -49,7 +49,17 @@ def test_build_creates_domain_ip_port_service_chain():
     graph = RelationshipEngine().build("https://example.com", _build_context(), _decision_engine_report())
 
     types = {node.type for node in graph.all_nodes()}
-    assert {"domain", "ip", "port", "service", "technology", "cms", "api", "endpoint", "authentication"} <= types
+    assert {
+        "domain",
+        "ip",
+        "port",
+        "service",
+        "technology",
+        "cms",
+        "api",
+        "endpoint",
+        "authentication",
+    } <= types
 
     domain_node = graph.nodes_by_type("domain")[0]
     ip_node = graph.nodes_by_type("ip")[0]
@@ -69,9 +79,13 @@ def test_build_attaches_findings_to_the_right_parent():
     )
 
     domain_node = graph.nodes_by_type("domain")[0]
-    header_finding = next(node for node in graph.nodes_by_type("finding") if node.name == "Content-Security-Policy")
+    header_finding = next(
+        node for node in graph.nodes_by_type("finding") if node.name == "Content-Security-Policy"
+    )
     assert any(
-        edge.source == domain_node.id and edge.target == header_finding.id and edge.relationship == "has_finding"
+        edge.source == domain_node.id
+        and edge.target == header_finding.id
+        and edge.relationship == "has_finding"
         for edge in graph.all_edges()
     )
 
@@ -116,7 +130,9 @@ def test_build_with_no_ports_or_cms_still_produces_domain_only_graph():
         reports={"network": {"ip_addresses": []}},
     )
 
-    graph = RelationshipEngine().build("https://empty.example", context, {"priority_findings": [], "recommendations": []})
+    graph = RelationshipEngine().build(
+        "https://empty.example", context, {"priority_findings": [], "recommendations": []}
+    )
 
     assert len(graph.all_nodes()) == 1
     assert graph.all_nodes()[0].type == "domain"

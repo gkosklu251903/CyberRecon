@@ -18,6 +18,8 @@ def test_default_thresholds_match_ders_43_item_8():
 
 
 def test_thresholds_are_configurable():
-    engine = PriorityEngine({"thresholds": [{"min": 50, "priority": "CRITICAL"}, {"min": 0, "priority": "INFO"}]})
+    engine = PriorityEngine(
+        {"thresholds": [{"min": 50, "priority": "CRITICAL"}, {"min": 0, "priority": "INFO"}]}
+    )
     assert engine.priority_for(50) == "CRITICAL"
     assert engine.priority_for(49) == "INFO"

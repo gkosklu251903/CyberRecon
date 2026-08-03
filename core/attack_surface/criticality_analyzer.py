@@ -18,7 +18,10 @@ DEFAULT_TYPE_BASE = {
 }
 
 DEFAULT_KEYWORDS = {
-    "critical": {"score": 100, "values": ["admin", "payment", "billing", "database", "db", "secret", "vault"]},
+    "critical": {
+        "score": 100,
+        "values": ["admin", "payment", "billing", "database", "db", "secret", "vault"],
+    },
     "high": {"score": 80, "values": ["api", "auth", "login", "account", "internal", "vpn"]},
     "medium": {"score": 60, "values": ["mail", "smtp", "backup"]},
 }

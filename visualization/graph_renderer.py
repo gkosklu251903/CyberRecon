@@ -84,7 +84,9 @@ class GraphRenderer:
                 continue
             x, y = positions[node.id]
             color = NODE_TYPE_COLORS.get(node.type, "#888888")
-            label = node.name if len(node.name) <= MAX_LABEL_LENGTH else node.name[: MAX_LABEL_LENGTH - 1] + "…"
+            label = (
+                node.name if len(node.name) <= MAX_LABEL_LENGTH else node.name[: MAX_LABEL_LENGTH - 1] + "…"
+            )
             parts.append(
                 f'<rect x="{x:.1f}" y="{y:.1f}" width="{NODE_WIDTH}" height="{NODE_HEIGHT}" '
                 f'rx="6" fill="{color}" opacity="0.9"><title>{escape(node.type)}: {escape(node.name)}</title></rect>'

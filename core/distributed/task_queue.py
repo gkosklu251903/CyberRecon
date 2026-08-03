@@ -6,6 +6,7 @@ An in-memory, thread-safe implementation for now (item 6's own note: "İleride R
 veya RabbitMQ desteği eklenebilir" - a future backend just needs to satisfy this same
 enqueue/dequeue_next/mark_*/snapshot shape).
 """
+
 from __future__ import annotations
 
 import threading
@@ -37,7 +38,8 @@ class TaskQueue(object):
             if not self._pending:
                 return None
             best_index = max(
-                range(len(self._pending)), key=lambda index: PRIORITY_RANK.get(self._pending[index].priority, 0)
+                range(len(self._pending)),
+                key=lambda index: PRIORITY_RANK.get(self._pending[index].priority, 0),
             )
             return self._pending.pop(best_index)
 

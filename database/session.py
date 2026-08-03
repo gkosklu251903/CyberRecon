@@ -3,6 +3,7 @@ Transaction yönetimi, resolved from config/database.yaml (item 17) with the sam
 resilience convention every prior ders' YAML loader already uses - see
 `resolve_database_url()`.
 """
+
 from __future__ import annotations
 
 import os
@@ -53,7 +54,9 @@ def _postgresql_url(section: Dict[str, Any]) -> str:
     return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{name}"
 
 
-def resolve_database_url(config: Optional[Dict[str, Any]] = None, environ: Optional[Dict[str, str]] = None) -> str:
+def resolve_database_url(
+    config: Optional[Dict[str, Any]] = None, environ: Optional[Dict[str, str]] = None
+) -> str:
     """Precedence: `CYBERRECON_DATABASE_URL` env var (any deployment) > config/database.yaml's
     `database` section when `CYBERRECON_ENV=production` > its `development` section
     otherwise - SQLite, zero setup, so a fresh checkout works without a Postgres server
@@ -102,7 +105,9 @@ def get_session_factory() -> sessionmaker:
     """Item 2's Session Factory."""
     global _session_factory
     if _session_factory is None:
-        _session_factory = sessionmaker(bind=get_engine(), autoflush=False, expire_on_commit=False, future=True)
+        _session_factory = sessionmaker(
+            bind=get_engine(), autoflush=False, expire_on_commit=False, future=True
+        )
     return _session_factory
 
 
@@ -124,7 +129,11 @@ def session_scope(engine: Optional[Engine] = None) -> Generator[Session, None, N
     """Item 2's Transaction yönetimi - commits on a clean exit, rolls back and re-raises
     on any exception, always closes. The one context manager every
     `database/services/*.py` function opens its session through."""
-    factory = get_session_factory() if engine is None else sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
+    factory = (
+        get_session_factory()
+        if engine is None
+        else sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
+    )
     session = factory()
     try:
         yield session

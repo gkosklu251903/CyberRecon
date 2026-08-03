@@ -11,6 +11,7 @@ Every function returns plain dicts (not ORM instances) for the same reason
 dashboard/store.py's functions always did: the caller (a FastAPI response, or the
 existing scan pipeline) needs the data after this module's session has already closed.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional

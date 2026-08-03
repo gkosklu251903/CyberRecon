@@ -97,7 +97,9 @@ class OwaspEngine:
 
             category = self.mapper.get(rule.category_id)
             if category is None:
-                warning(f"OwaspEngine: rule {rule.id} references unknown category {rule.category_id!r} -> skipping")
+                warning(
+                    f"OwaspEngine: rule {rule.id} references unknown category {rule.category_id!r} -> skipping"
+                )
                 continue
 
             seen_pairs.add(pair)

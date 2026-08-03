@@ -10,9 +10,7 @@ from models.target import TARGET_TYPE_DOMAIN, TARGET_TYPE_IP, TARGET_TYPE_URL
 
 # RFC 1123-ish hostname: dot-separated labels, each 1-63 chars, no leading/trailing
 # hyphen, at least two labels (a bare TLD like "com" is not a scannable domain).
-_DOMAIN_PATTERN = re.compile(
-    r"^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$"
-)
+_DOMAIN_PATTERN = re.compile(r"^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$")
 _MAX_DOMAIN_LENGTH = 253
 
 
@@ -35,7 +33,9 @@ class TargetValidator:
             return ValidationResult(valid=False, target_type=None, reason="empty target")
 
         if " " in candidate or "\t" in candidate:
-            return ValidationResult(valid=False, target_type=None, reason=f"{candidate!r} contains whitespace")
+            return ValidationResult(
+                valid=False, target_type=None, reason=f"{candidate!r} contains whitespace"
+            )
 
         parsed = urlparse(candidate)
         if parsed.scheme in ("http", "https"):

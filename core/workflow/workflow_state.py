@@ -6,6 +6,7 @@ step 4 is RUNNING). Kept intentionally separate from models/finding_lifecycle.py
 lifecycle vocabulary - that describes a *finding*'s life, this describes a *pipeline
 step*'s.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -19,7 +20,14 @@ STATUS_FAILED = "FAILED"
 STATUS_SKIPPED = "SKIPPED"
 STATUS_CANCELLED = "CANCELLED"
 
-STATUSES = (STATUS_NOT_STARTED, STATUS_RUNNING, STATUS_COMPLETED, STATUS_FAILED, STATUS_SKIPPED, STATUS_CANCELLED)
+STATUSES = (
+    STATUS_NOT_STARTED,
+    STATUS_RUNNING,
+    STATUS_COMPLETED,
+    STATUS_FAILED,
+    STATUS_SKIPPED,
+    STATUS_CANCELLED,
+)
 
 # Item 5's dependency rule: a step can start once every dependency lands in one of these
 # statuses. SKIPPED counts as "satisfied" (a skipped Privilege Intelligence step must not
@@ -127,7 +135,10 @@ class WorkflowState(object):
             workflow_id=data["workflow_id"],
             target=data.get("target", ""),
             status=data.get("status", STATUS_NOT_STARTED),
-            steps={step_id: StepState.from_dict(step_data) for step_id, step_data in data.get("steps", {}).items()},
+            steps={
+                step_id: StepState.from_dict(step_data)
+                for step_id, step_data in data.get("steps", {}).items()
+            },
             started_at=data.get("started_at"),
             finished_at=data.get("finished_at"),
             current_step=data.get("current_step"),

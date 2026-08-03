@@ -6,6 +6,7 @@ currently discovers (adding new plugins, never deleting a row for one that's
 temporarily missing) without touching an already-persisted `enabled` override;
 `dashboard/services/plugin_service.py` is what actually calls this.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional

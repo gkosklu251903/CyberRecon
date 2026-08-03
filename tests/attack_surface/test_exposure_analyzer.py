@@ -9,7 +9,11 @@ from models.attack_surface import DOMAIN, EXPOSURE_EXTERNAL, EXPOSURE_PUBLIC, IP
 CONFIG = {
     "exposure_weights": {"PUBLIC": 100, "EXTERNAL": 80, "INTERNAL": 40, "UNKNOWN": 20},
     "exposure_class_by_type": {"DOMAIN": "PUBLIC", "IP": "EXTERNAL", "TECHNOLOGY": "UNKNOWN"},
-    "exposure_bands": [{"min": 80, "label": "high"}, {"min": 40, "label": "medium"}, {"min": 0, "label": "low"}],
+    "exposure_bands": [
+        {"min": 80, "label": "high"},
+        {"min": 40, "label": "medium"},
+        {"min": 0, "label": "low"},
+    ],
 }
 
 

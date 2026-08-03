@@ -4,6 +4,7 @@ instead of the client-side "download every completed scan's report.json" workaro
 Read access requires being logged in (VIEWER), the same boundary every other
 management-surface router in this package already uses.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -24,5 +25,7 @@ async def list_evidence(
     severity: Optional[str] = None,
     scan_id: Optional[str] = None,
 ) -> StandardResponse:
-    rows: List[Dict[str, Any]] = evidence_service.list_evidence(type_=type, severity=severity, scan_id=scan_id)
+    rows: List[Dict[str, Any]] = evidence_service.list_evidence(
+        type_=type, severity=severity, scan_id=scan_id
+    )
     return StandardResponse.ok(data=rows, metadata={"count": len(rows)})

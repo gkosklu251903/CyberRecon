@@ -6,6 +6,7 @@ the plain Scan API) never pays for worker threads it doesn't need. The first req
 any /cluster/* route starts the configured worker pool (config/distributed.yaml's
 `workers`); it stays up until dashboard/app.py's shutdown event calls `stop_cluster()`.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -77,5 +78,7 @@ def restart_worker(node_id: str) -> bool:
         return False
     max_concurrent = existing.max_concurrent_tasks
     coordinator.deregister_worker(node_id)
-    coordinator.register_worker(WorkerNode(scan_fn=_scan_fn, node_id=node_id, max_concurrent_tasks=max_concurrent))
+    coordinator.register_worker(
+        WorkerNode(scan_fn=_scan_fn, node_id=node_id, max_concurrent_tasks=max_concurrent)
+    )
     return True

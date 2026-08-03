@@ -2,6 +2,10 @@
 venv/
 env/
 
+__pycache__/
+*.pyc
+*.pyo
+
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
@@ -33,3 +37,9 @@ data/cyberrecon.db
 
 .env
 .env.*
+!.env.example
+
+# frontend/ has its own .gitignore with the same entries (node_modules/dist/etc.) -
+# duplicated here too since this is the repo-wide policy file.
+frontend/node_modules/
+frontend/dist/

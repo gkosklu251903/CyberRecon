@@ -13,6 +13,7 @@ ever coordinates the *existing* safe analysis pipeline (whatever `scan_fn` a wor
 built with) across more than one worker - it never runs, schedules, or retries an
 exploit/privilege-escalation step.
 """
+
 from __future__ import annotations
 
 import threading
@@ -59,7 +60,8 @@ class Coordinator(object):
         self.dispatcher = Dispatcher(self.node_manager, self.task_queue)
         self.aggregator = ResultAggregator()
         self.scheduler = Scheduler(
-            self.node_manager, strategy=self.config.get("scheduler", {}).get("strategy", STRATEGY_LEAST_LOADED)
+            self.node_manager,
+            strategy=self.config.get("scheduler", {}).get("strategy", STRATEGY_LEAST_LOADED),
         )
         self.heartbeat_monitor = HeartbeatMonitor(
             self.node_manager,
@@ -106,7 +108,9 @@ class Coordinator(object):
         return self.heartbeat_monitor.sweep()
 
     # -- Item 5/7: submitting and dispatching work -------------------------------------
-    def submit(self, raw_targets: List[str], module: str = "scan", priority: str = PRIORITY_MEDIUM) -> Tuple[List[Task], List[Dict[str, Any]]]:
+    def submit(
+        self, raw_targets: List[str], module: str = "scan", priority: str = PRIORITY_MEDIUM
+    ) -> Tuple[List[Task], List[Dict[str, Any]]]:
         """Validates every raw target the same way a single-machine scan already does
         (ScanOrchestrator.prepare - scope enforcement, normalization, job ids), then
         wraps each surviving one into a Task and enqueues it."""
@@ -175,7 +179,9 @@ class Coordinator(object):
     def state(self) -> ClusterState:
         return ClusterState.capture(self.node_manager, self.task_queue)
 
-    def run_to_completion(self, timeout: Optional[float] = None, poll_interval: float = 0.02) -> Dict[str, Any]:
+    def run_to_completion(
+        self, timeout: Optional[float] = None, poll_interval: float = 0.02
+    ) -> Dict[str, Any]:
         """Dispatches everything currently queued and blocks (polling) until every task
         reaches a terminal state or `timeout` elapses - the synchronous, single-call
         shape the CLI/tests want instead of driving the event loop by hand."""

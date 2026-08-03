@@ -4,6 +4,7 @@ require an API restart. No database: the same "small, static, YAML-defined" scal
 lesson's seed data needs, consistent with how config/plugins.yaml's per-plugin entries
 already work.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

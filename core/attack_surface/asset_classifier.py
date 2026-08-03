@@ -6,7 +6,19 @@ from core.attack_surface.asset_manager import load_attack_surface_config
 from models.attack_surface import DOMAIN, SUBDOMAIN, SurfaceAsset
 
 DEFAULT_KNOWN_PREFIXES = ["www", "api", "mail", "cdn", "shop", "blog"]
-DEFAULT_SHADOW_KEYWORDS = ["dev", "staging", "stage", "test", "old", "backup", "bak", "temp", "uat", "demo", "beta"]
+DEFAULT_SHADOW_KEYWORDS = [
+    "dev",
+    "staging",
+    "stage",
+    "test",
+    "old",
+    "backup",
+    "bak",
+    "temp",
+    "uat",
+    "demo",
+    "beta",
+]
 
 
 class AssetClassifier:
@@ -18,7 +30,9 @@ class AssetClassifier:
 
     def __init__(self, config: Optional[Dict[str, Any]] = None) -> None:
         self.config = config if config is not None else load_attack_surface_config()
-        self.known_prefixes = [prefix.lower() for prefix in self.config.get("known_prefixes", DEFAULT_KNOWN_PREFIXES)]
+        self.known_prefixes = [
+            prefix.lower() for prefix in self.config.get("known_prefixes", DEFAULT_KNOWN_PREFIXES)
+        ]
         self.shadow_keywords = [
             keyword.lower() for keyword in self.config.get("shadow_keywords", DEFAULT_SHADOW_KEYWORDS)
         ]

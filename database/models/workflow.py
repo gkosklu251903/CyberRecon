@@ -9,6 +9,7 @@ geçmişi" (workflow history) view reads from.
 seed row - an empty NOT_STARTED template with no target, not a fabricated run - so the
 dashboard has something to render before any real workflow has ever been started.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

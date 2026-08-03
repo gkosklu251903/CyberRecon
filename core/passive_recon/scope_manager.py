@@ -21,7 +21,9 @@ class ScopeManager:
 
     def __init__(self, config: ScopeConfig) -> None:
         self.config = config
-        self._allowed = [domain.strip().lower().rstrip(".") for domain in config.allowed_domains if domain.strip()]
+        self._allowed = [
+            domain.strip().lower().rstrip(".") for domain in config.allowed_domains if domain.strip()
+        ]
 
     def is_in_scope(self, hostname: str) -> bool:
         if not self._allowed:

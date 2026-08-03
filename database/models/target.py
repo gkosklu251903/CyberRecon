@@ -4,6 +4,7 @@ TargetsPage.tsx` currently derives this same view client-side from the scan list
 `/targets` endpoint existed yet - see [[project_ders48_dashboard]]); this table is the
 real, persistent source that view can move to.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

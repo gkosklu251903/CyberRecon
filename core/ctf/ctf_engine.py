@@ -117,7 +117,9 @@ class CTFEngine:
             flag_candidates=flag_candidates,
             privilege_indicators=privilege_indicators,
         )
-        new_findings = self._findings(secret_intelligence, vulnerability_matches, flag_candidates, privilege_indicators)
+        new_findings = self._findings(
+            secret_intelligence, vulnerability_matches, flag_candidates, privilege_indicators
+        )
 
         session = self.session_manager.load(session_id) if session_id else None
         if session is None:

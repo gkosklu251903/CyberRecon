@@ -52,7 +52,9 @@ class SecurityPostureEngine:
         severity_counts = self.analyzer.severity_counts(findings)
         weighted_severity_ratio = self.analyzer.weighted_severity_ratio(findings)
         critical_impact_ratio = self.analyzer.critical_impact_ratio(findings)
-        persistence_penalty_ratio, lifecycle_counts = self.analyzer.persistence_stats(findings, lifecycle_by_title)
+        persistence_penalty_ratio, lifecycle_counts = self.analyzer.persistence_stats(
+            findings, lifecycle_by_title
+        )
 
         exposure = classify_exposure(network_report or {}, threat_intel_report or {})
         attack_surface_size = self._attack_surface_size(port_report or {}, api_report or {})

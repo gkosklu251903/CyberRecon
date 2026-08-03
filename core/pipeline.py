@@ -178,9 +178,7 @@ def build_pipeline(
     return [
         AnalyzerStep(name="headers", run=_run_headers, empty_result={}),
         AnalyzerStep(name="network", run=_run_network, empty_result={}),
-        AnalyzerStep(
-            name="content", run=_run_content, empty_result={}, enabled=config.modules.content
-        ),
+        AnalyzerStep(name="content", run=_run_content, empty_result={}, enabled=config.modules.content),
         AnalyzerStep(
             name="ports",
             run=_run_ports,

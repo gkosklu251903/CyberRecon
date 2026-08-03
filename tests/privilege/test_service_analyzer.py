@@ -13,7 +13,14 @@ def test_root_service_with_writable_binary_is_flagged():
     can write to."""
     analyzer = ServiceAnalyzer(CONFIG)
     services = [
-        {"name": "backup-agent", "user": "root", "path": "/opt/agent/run.sh", "owner": "root", "group": "root", "mode": "0666"}
+        {
+            "name": "backup-agent",
+            "user": "root",
+            "path": "/opt/agent/run.sh",
+            "owner": "root",
+            "group": "root",
+            "mode": "0666",
+        }
     ]
 
     candidates = analyzer.analyze_linux(services, "student", ["student"])
@@ -25,7 +32,16 @@ def test_root_service_with_writable_binary_is_flagged():
 
 def test_root_service_with_non_writable_binary_is_not_flagged():
     analyzer = ServiceAnalyzer(CONFIG)
-    services = [{"name": "ssh", "user": "root", "path": "/usr/sbin/sshd", "owner": "root", "group": "root", "mode": "0755"}]
+    services = [
+        {
+            "name": "ssh",
+            "user": "root",
+            "path": "/usr/sbin/sshd",
+            "owner": "root",
+            "group": "root",
+            "mode": "0755",
+        }
+    ]
 
     candidates = analyzer.analyze_linux(services, "student", ["student"])
 
@@ -35,7 +51,14 @@ def test_root_service_with_non_writable_binary_is_not_flagged():
 def test_non_elevated_service_is_never_flagged_even_if_writable():
     analyzer = ServiceAnalyzer(CONFIG)
     services = [
-        {"name": "user-app", "user": "student", "path": "/home/student/app.sh", "owner": "student", "group": "student", "mode": "0777"}
+        {
+            "name": "user-app",
+            "user": "student",
+            "path": "/home/student/app.sh",
+            "owner": "student",
+            "group": "student",
+            "mode": "0777",
+        }
     ]
 
     candidates = analyzer.analyze_linux(services, "student", ["student"])

@@ -7,6 +7,7 @@ By default every route besides /health, /auth/login, and the OpenAPI docs requir
 of the two above, resolving to a `User` with a role (item 4's ADMIN/ANALYST/VIEWER).
 `require_role(minimum)` is the per-route gate on top of that.
 """
+
 from __future__ import annotations
 
 from typing import Optional

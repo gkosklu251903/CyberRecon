@@ -6,6 +6,7 @@ run right now?". Steps whose dependencies are all satisfied *and* who share no
 dependency relationship with each other come back together, which is exactly the set
 workflow_engine.py hands to a thread pool for item 6's parallel execution.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -28,14 +29,24 @@ class StepDefinition(object):
 # computation over whatever Recon already collected - see workflow_executor.py.
 DEFAULT_STEP_DEFINITIONS: List[Dict[str, Any]] = [
     {"id": "recon", "name": "Recon", "requires": [], "timeout_key": "recon"},
-    {"id": "asset_discovery", "name": "Asset Discovery", "requires": ["recon"], "timeout_key": "asset_discovery"},
+    {
+        "id": "asset_discovery",
+        "name": "Asset Discovery",
+        "requires": ["recon"],
+        "timeout_key": "asset_discovery",
+    },
     {
         "id": "technology_detection",
         "name": "Technology Detection",
         "requires": ["asset_discovery"],
         "timeout_key": "technology",
     },
-    {"id": "web_enumeration", "name": "Web Enumeration", "requires": ["asset_discovery"], "timeout_key": "web"},
+    {
+        "id": "web_enumeration",
+        "name": "Web Enumeration",
+        "requires": ["asset_discovery"],
+        "timeout_key": "web",
+    },
     {
         "id": "secret_intelligence",
         "name": "Secret Intelligence",

@@ -77,6 +77,8 @@ class SessionManager:
         return sorted(path.stem for path in self.directory.glob("CTF-*.json"))
 
     def latest_for_target(self, target: str) -> Optional[CTFSession]:
-        sessions = [session for session in (self.load(session_id) for session_id in self.list_sessions()) if session]
+        sessions = [
+            session for session in (self.load(session_id) for session_id in self.list_sessions()) if session
+        ]
         matching = [session for session in sessions if session.target == target]
         return max(matching, key=lambda session: session.updated_at, default=None)

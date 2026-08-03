@@ -122,9 +122,7 @@ class Report:
         return hashlib.new(algorithm, canonical).hexdigest()
 
     @classmethod
-    def from_scan_report(
-        cls, report: Dict[str, Any], config: Optional[Dict[str, Any]] = None
-    ) -> "Report":
+    def from_scan_report(cls, report: Dict[str, Any], config: Optional[Dict[str, Any]] = None) -> "Report":
         """Builds the unified model from reporting.report_generator.build_report()'s
         output dict - the single place every Ders 22-36 engine's result already lands."""
         config = config if config is not None else load_reporting_config()
@@ -248,7 +246,9 @@ class Report:
             plugins=report.get("plugin_results", []),
             raw=report,
         )
-        model.integrity_hash = model.compute_hash(integrity_config.get("hash_algorithm", DEFAULT_HASH_ALGORITHM))
+        model.integrity_hash = model.compute_hash(
+            integrity_config.get("hash_algorithm", DEFAULT_HASH_ALGORITHM)
+        )
         return model
 
 

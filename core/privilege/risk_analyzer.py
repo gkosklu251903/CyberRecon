@@ -46,7 +46,9 @@ class RiskAnalyzer:
     technique(s) from the local database (data/mitre/techniques.yaml) rather than a
     second hand-maintained copy of technique names/tactics."""
 
-    def __init__(self, config: Optional[Dict[str, Any]] = None, mitre_mapper: Optional[MitreMapper] = None) -> None:
+    def __init__(
+        self, config: Optional[Dict[str, Any]] = None, mitre_mapper: Optional[MitreMapper] = None
+    ) -> None:
         self.config = config if config is not None else load_privilege_config()
         self.mitre_mapper = mitre_mapper or MitreMapper()
         self.mitre_enabled: bool = self.config.get("mitre", {}).get("enabled", True)
@@ -90,7 +92,10 @@ class RiskAnalyzer:
                 continue
             refs.append(
                 MitreTechniqueRef(
-                    id=technique.id, name=technique.name, tactic=technique.tactic, confidence=mapping_confidence
+                    id=technique.id,
+                    name=technique.name,
+                    tactic=technique.tactic,
+                    confidence=mapping_confidence,
                 )
             )
         return refs

@@ -5,6 +5,7 @@ above LOW -> lower it. Exposure on its own (a public asset with zero findings) s
 nothing yet, so this rule only fires once the asset-group actually has a finding to
 weigh.
 """
+
 from __future__ import annotations
 
 from typing import Any, List

@@ -81,7 +81,9 @@ class FindingComparator:
         timestamp = timestamp or utc_now_iso()
         all_lifecycles = [FindingLifecycle.from_dict(entry) for entry in self.store.read_all()]
         others = [lifecycle for lifecycle in all_lifecycles if lifecycle.target != target]
-        existing_by_fp = {lifecycle.fingerprint: lifecycle for lifecycle in all_lifecycles if lifecycle.target == target}
+        existing_by_fp = {
+            lifecycle.fingerprint: lifecycle for lifecycle in all_lifecycles if lifecycle.target == target
+        }
 
         current_fps = {fingerprint(finding): finding for finding in current_findings}
 
@@ -119,7 +121,9 @@ class FindingComparator:
 
     def get_lifecycles(self, target: str) -> List[FindingLifecycle]:
         return [
-            FindingLifecycle.from_dict(entry) for entry in self.store.read_all() if entry.get("target") == target
+            FindingLifecycle.from_dict(entry)
+            for entry in self.store.read_all()
+            if entry.get("target") == target
         ]
 
     @staticmethod

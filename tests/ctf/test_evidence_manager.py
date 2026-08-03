@@ -56,7 +56,9 @@ def test_vulnerability_matches_produce_vulnerability_evidence():
     manager = EvidenceManager(CONFIG)
     evidence = manager.build(
         "example.com",
-        vulnerability_matches=[{"asset": "example.com", "technology": "Nginx", "cve_id": "CVE-2021-23017", "confidence": 0.9}],
+        vulnerability_matches=[
+            {"asset": "example.com", "technology": "Nginx", "cve_id": "CVE-2021-23017", "confidence": 0.9}
+        ],
     )
 
     assert any(item.type == VULNERABILITY for item in evidence)

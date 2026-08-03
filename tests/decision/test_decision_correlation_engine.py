@@ -13,7 +13,12 @@ from models.vulnerability import Vulnerability, VulnerabilityMatch
 
 def _asset(value="api.example.com", exposure=90, criticality=80):
     return SurfaceAsset(
-        id="A-1", type=DOMAIN, value=value, exposure=exposure, exposure_class=EXPOSURE_PUBLIC, criticality=criticality
+        id="A-1",
+        type=DOMAIN,
+        value=value,
+        exposure=exposure,
+        exposure_class=EXPOSURE_PUBLIC,
+        criticality=criticality,
     )
 
 
@@ -92,8 +97,13 @@ def test_every_known_asset_gets_a_group_even_with_no_findings():
 
 def test_evidence_is_grouped_by_related_asset():
     evidence = Evidence(
-        id="E-001", type=PORT, source="PORT_SCANNER", location="22/tcp", description="SSH open",
-        confidence=0.9, related_asset="api.example.com",
+        id="E-001",
+        type=PORT,
+        source="PORT_SCANNER",
+        location="22/tcp",
+        description="SSH open",
+        confidence=0.9,
+        related_asset="api.example.com",
     )
     context = DecisionContext(target="example.com", assets=[_asset()], evidence=[evidence])
     groups = CorrelationEngine().correlate(context)

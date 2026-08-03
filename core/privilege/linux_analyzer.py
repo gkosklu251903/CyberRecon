@@ -11,25 +11,78 @@ from models.privilege_indicator import CAPABILITY, CONFIGURATION, CRON, FILESYST
 DEFAULT_HIGH_PRIVILEGE_GROUPS = ["sudo", "wheel", "admin", "docker", "lxd", "disk", "root"]
 DEFAULT_SUDO_FULL_ACCESS_PATTERNS = ["(ALL) ALL", "(ALL : ALL) ALL", "NOPASSWD: ALL"]
 DEFAULT_SUDO_RISKY_BINARIES = [
-    "vim", "vi", "nano", "less", "more", "find", "awk", "python", "python3", "perl",
-    "ruby", "php", "tar", "zip", "man", "git", "nmap", "docker", "systemctl",
-    "journalctl", "env",
+    "vim",
+    "vi",
+    "nano",
+    "less",
+    "more",
+    "find",
+    "awk",
+    "python",
+    "python3",
+    "perl",
+    "ruby",
+    "php",
+    "tar",
+    "zip",
+    "man",
+    "git",
+    "nmap",
+    "docker",
+    "systemctl",
+    "journalctl",
+    "env",
 ]
 DEFAULT_SUID_EXPECTED_BINARIES = [
-    "/usr/bin/passwd", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/mount", "/usr/bin/umount",
-    "/usr/bin/newgrp", "/usr/bin/chsh", "/usr/bin/chfn", "/usr/bin/gpasswd", "/usr/bin/pkexec",
+    "/usr/bin/passwd",
+    "/usr/bin/sudo",
+    "/usr/bin/su",
+    "/usr/bin/mount",
+    "/usr/bin/umount",
+    "/usr/bin/newgrp",
+    "/usr/bin/chsh",
+    "/usr/bin/chfn",
+    "/usr/bin/gpasswd",
+    "/usr/bin/pkexec",
 ]
 DEFAULT_SUID_RISKY_BINARIES = [
-    "find", "vim", "vi", "nano", "less", "more", "awk", "python", "python3", "perl",
-    "ruby", "php", "tar", "zip", "cp", "nmap", "env",
+    "find",
+    "vim",
+    "vi",
+    "nano",
+    "less",
+    "more",
+    "awk",
+    "python",
+    "python3",
+    "perl",
+    "ruby",
+    "php",
+    "tar",
+    "zip",
+    "cp",
+    "nmap",
+    "env",
 ]
 DEFAULT_RISKY_CAPABILITIES = [
-    "cap_setuid", "cap_setgid", "cap_sys_admin", "cap_dac_override", "cap_dac_read_search",
-    "cap_sys_ptrace", "cap_net_raw", "cap_sys_module",
+    "cap_setuid",
+    "cap_setgid",
+    "cap_sys_admin",
+    "cap_dac_override",
+    "cap_dac_read_search",
+    "cap_sys_ptrace",
+    "cap_net_raw",
+    "cap_sys_module",
 ]
 DEFAULT_ANALYZERS_ENABLED = {
-    "users": True, "groups": True, "permissions": True, "sudo": True,
-    "suid": True, "capabilities": True, "services": True, "scheduled_tasks": True,
+    "users": True,
+    "groups": True,
+    "permissions": True,
+    "sudo": True,
+    "suid": True,
+    "capabilities": True,
+    "services": True,
+    "scheduled_tasks": True,
 }
 
 
@@ -64,11 +117,14 @@ class LinuxAnalyzer:
         self.sudo_risky_binaries = set(sudo_config.get("risky_binaries", DEFAULT_SUDO_RISKY_BINARIES))
 
         suid_config = self.config.get("suid", {})
-        self.suid_expected_binaries = set(suid_config.get("expected_binaries", DEFAULT_SUID_EXPECTED_BINARIES))
+        self.suid_expected_binaries = set(
+            suid_config.get("expected_binaries", DEFAULT_SUID_EXPECTED_BINARIES)
+        )
         self.suid_risky_binaries = set(suid_config.get("risky_binaries", DEFAULT_SUID_RISKY_BINARIES))
 
         self.risky_capabilities = {
-            capability.lower() for capability in self.config.get("risky_capabilities", DEFAULT_RISKY_CAPABILITIES)
+            capability.lower()
+            for capability in self.config.get("risky_capabilities", DEFAULT_RISKY_CAPABILITIES)
         }
         self.analyzers_enabled: Dict[str, bool] = {
             **DEFAULT_ANALYZERS_ENABLED,
@@ -90,10 +146,14 @@ class LinuxAnalyzer:
             candidates.extend(self._analyze_capabilities(evidence.get("capabilities") or []))
         if self.analyzers_enabled.get("permissions", True):
             candidates.extend(
-                self._analyze_writable_paths(evidence.get("writable_paths") or [], current_user, current_groups)
+                self._analyze_writable_paths(
+                    evidence.get("writable_paths") or [], current_user, current_groups
+                )
             )
         if self.analyzers_enabled.get("services", True):
-            candidates.extend(self._analyze_services(evidence.get("services") or [], current_user, current_groups))
+            candidates.extend(
+                self._analyze_services(evidence.get("services") or [], current_user, current_groups)
+            )
         if self.analyzers_enabled.get("scheduled_tasks", True):
             candidates.extend(self._analyze_cron(evidence.get("cron") or [], current_user, current_groups))
 
@@ -158,7 +218,9 @@ class LinuxAnalyzer:
 
             binary_name = path.rsplit("/", 1)[-1]
             matched_risk = binary_name in self.suid_risky_binaries
-            risk_note = f" and is a known privilege-escalation-prone binary ('{binary_name}')" if matched_risk else ""
+            risk_note = (
+                f" and is a known privilege-escalation-prone binary ('{binary_name}')" if matched_risk else ""
+            )
             candidates.append(
                 RawIndicatorCandidate(
                     category=SUID,
@@ -182,7 +244,11 @@ class LinuxAnalyzer:
         for entry in capability_entries:
             path = entry.get("path", "")
             capabilities = entry.get("capabilities") or []
-            risky = [cap for cap in capabilities if any(risky_cap in cap.lower() for risky_cap in self.risky_capabilities)]
+            risky = [
+                cap
+                for cap in capabilities
+                if any(risky_cap in cap.lower() for risky_cap in self.risky_capabilities)
+            ]
             if not risky:
                 continue
 
@@ -278,5 +344,7 @@ class LinuxAnalyzer:
                 matched_known_risk=True,
                 metadata={"command": candidate.task_name},
             )
-            for candidate in self.scheduled_task_analyzer.analyze_cron(cron_entries, current_user, current_groups)
+            for candidate in self.scheduled_task_analyzer.analyze_cron(
+                cron_entries, current_user, current_groups
+            )
         ]

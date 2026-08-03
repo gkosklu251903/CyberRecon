@@ -8,6 +8,7 @@ constructs the error shape itself - dashboard/exceptions.py's handlers are the o
 place `ErrorResponse` gets built, so every failure (validation, auth, not-found,
 unhandled) comes back in exactly the same shape.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, Generic, Optional, TypeVar
@@ -24,7 +25,9 @@ class StandardResponse(BaseModel, Generic[DataT]):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
     @classmethod
-    def ok(cls, data: Any = None, message: str = "", metadata: Optional[Dict[str, Any]] = None) -> "StandardResponse":
+    def ok(
+        cls, data: Any = None, message: str = "", metadata: Optional[Dict[str, Any]] = None
+    ) -> "StandardResponse":
         return cls(status="success", message=message, data=data, metadata=metadata or {})
 
 

@@ -10,6 +10,7 @@ never a second way to *run* one - Execute delegates straight to
 core/orchestrator/worker.Worker + core/orchestrator/retry_manager.RetryManager, the
 exact same machinery a plain single-machine multi-target scan already uses.
 """
+
 from __future__ import annotations
 
 import queue
@@ -67,7 +68,9 @@ class WorkerNode(object):
             thread.start()
 
         if self._on_heartbeat is not None:
-            self._heartbeat_thread = threading.Thread(target=self._heartbeat_loop, daemon=True, name=f"{self.node_id}-heartbeat")
+            self._heartbeat_thread = threading.Thread(
+                target=self._heartbeat_loop, daemon=True, name=f"{self.node_id}-heartbeat"
+            )
             self._heartbeat_thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:

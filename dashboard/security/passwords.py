@@ -2,6 +2,7 @@
 dependency: `hashlib.pbkdf2_hmac` is a NIST-approved KDF already vetted for exactly this
 job and ships with every Python install). Never store or compare a raw password.
 """
+
 from __future__ import annotations
 
 import hashlib

@@ -87,5 +87,7 @@ def test_on_job_complete_callback_invoked_once_per_job():
 
 
 def test_zero_or_negative_max_workers_is_clamped_to_one():
-    executor = ParallelExecutor(retry_manager=RetryManager(worker=Worker(scan_fn=lambda t: {})), max_workers=0)
+    executor = ParallelExecutor(
+        retry_manager=RetryManager(worker=Worker(scan_fn=lambda t: {})), max_workers=0
+    )
     assert executor.max_workers == 1

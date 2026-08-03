@@ -26,7 +26,9 @@ def test_group_writable_linux_file_requires_matching_group():
     analyzer = PermissionAnalyzer(CONFIG)
 
     writable = analyzer.normalize_linux(
-        {"path": "/opt/backup.sh", "owner": "root", "group": "student", "mode": "0664"}, "student", ["student"]
+        {"path": "/opt/backup.sh", "owner": "root", "group": "student", "mode": "0664"},
+        "student",
+        ["student"],
     )
     not_writable = analyzer.normalize_linux(
         {"path": "/opt/backup.sh", "owner": "root", "group": "other", "mode": "0664"}, "student", ["student"]
@@ -93,7 +95,11 @@ def test_windows_acl_write_rights_for_current_user_is_writable():
     analyzer = PermissionAnalyzer(CONFIG)
 
     permission = analyzer.normalize_windows(
-        {"path": "C:\\App\\svc.exe", "owner": "Administrators", "acl": [{"identity": "Everyone", "rights": "Modify"}]},
+        {
+            "path": "C:\\App\\svc.exe",
+            "owner": "Administrators",
+            "acl": [{"identity": "Everyone", "rights": "Modify"}],
+        },
         "ctfuser",
         ["Users"],
     )
@@ -105,7 +111,11 @@ def test_windows_acl_without_write_rights_is_not_writable():
     analyzer = PermissionAnalyzer(CONFIG)
 
     permission = analyzer.normalize_windows(
-        {"path": "C:\\App\\svc.exe", "owner": "Administrators", "acl": [{"identity": "Everyone", "rights": "Read"}]},
+        {
+            "path": "C:\\App\\svc.exe",
+            "owner": "Administrators",
+            "acl": [{"identity": "Everyone", "rights": "Read"}],
+        },
         "ctfuser",
         ["Users"],
     )

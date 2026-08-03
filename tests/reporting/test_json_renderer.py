@@ -19,7 +19,13 @@ def _sample_report():
             "decision_engine": {"priority_findings": [], "recommendations": []},
             "asset_correlation": [],
             "security_posture": {
-                "security_posture": {"score": 90, "grade": "A", "risk": "LOW", "trend": "STABLE", "decision_priority": "LOW"},
+                "security_posture": {
+                    "score": 90,
+                    "grade": "A",
+                    "risk": "LOW",
+                    "trend": "STABLE",
+                    "decision_priority": "LOW",
+                },
                 "findings": {},
                 "lifecycle": {},
                 "breakdown": [],

@@ -4,6 +4,7 @@ Extracted from the pre-Ders-47 `dashboard/routes.py` monolith unchanged in behav
 this is the exact same Scanner-driven single-target scan pipeline, just moved so
 dashboard/routers/scan.py can stay a thin HTTP-shape-only layer over it.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -39,7 +40,10 @@ async def run_scan_job(
 
     dashboard_settings = store.load_settings()
     overrides: Dict[str, Any] = {
-        "scanner": {"threads": dashboard_settings.get("threads"), "timeout": dashboard_settings.get("timeout")}
+        "scanner": {
+            "threads": dashboard_settings.get("threads"),
+            "timeout": dashboard_settings.get("timeout"),
+        }
     }
     config = load_config(profile=profile, overrides=overrides)
     scanner = Scanner(config)

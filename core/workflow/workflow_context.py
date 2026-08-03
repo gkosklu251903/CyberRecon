@@ -4,10 +4,11 @@ Every step function reads its inputs from, and writes its outputs onto, one shar
 WorkflowContext instead of a growing positional-argument list - the same "bundle
 everything once" rationale Ders 43's DecisionContext already established.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 
 @dataclass

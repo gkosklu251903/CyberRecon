@@ -46,10 +46,14 @@ class RecommendationEngine:
                 effort = str(raw_rule.get("effort", "")).strip().upper()
 
                 if not rule_id or not finding_type:
-                    warning(f"RecommendationEngine: rule in {path.name} is missing id/finding_type -> skipping")
+                    warning(
+                        f"RecommendationEngine: rule in {path.name} is missing id/finding_type -> skipping"
+                    )
                     continue
                 if priority not in PRIORITY_SCORE:
-                    warning(f"RecommendationEngine: rule {rule_id} has invalid priority {priority!r} -> skipping")
+                    warning(
+                        f"RecommendationEngine: rule {rule_id} has invalid priority {priority!r} -> skipping"
+                    )
                     continue
                 if impact not in IMPACT_SCORE:
                     warning(f"RecommendationEngine: rule {rule_id} has invalid impact {impact!r} -> skipping")

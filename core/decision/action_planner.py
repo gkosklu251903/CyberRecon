@@ -5,6 +5,7 @@ step (item 20's explicit boundary). "Review exposed web application" becomes "ru
 Technology Analysis, Endpoint Enumeration, Security Header Analysis", not "attempt SQL
 injection on /login".
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple

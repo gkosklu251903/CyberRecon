@@ -24,7 +24,10 @@ class FakeClock:
 
 
 def _completed_result(risk: str) -> dict:
-    return {"decision_report": {"risk_level": risk}, "decision_engine": {"priority_findings": [{"title": "x"}]}}
+    return {
+        "decision_report": {"risk_level": risk},
+        "decision_engine": {"priority_findings": [{"title": "x"}]},
+    }
 
 
 # --------------------------------------------------------------------------------------
@@ -177,7 +180,9 @@ def test_run_isolates_one_targets_failure_from_the_rest():
             raise RuntimeError("DNS error")
         return _completed_result("Low")
 
-    orchestrator = ScanOrchestrator(scan_fn=scan_fn, clock=FakeClock(datetime(2026, 7, 29, tzinfo=timezone.utc)))
+    orchestrator = ScanOrchestrator(
+        scan_fn=scan_fn, clock=FakeClock(datetime(2026, 7, 29, tzinfo=timezone.utc))
+    )
     report = orchestrator.run(["good.com", "broken.com"], scan_id="20260729-001")
 
     statuses = {entry["target"]: entry["status"] for entry in report["targets"]}
@@ -191,7 +196,9 @@ def test_run_builds_full_report_shape():
     def scan_fn(target: Target) -> dict:
         return _completed_result("Critical" if target.raw == "example.com" else "Low")
 
-    orchestrator = ScanOrchestrator(scan_fn=scan_fn, clock=FakeClock(datetime(2026, 7, 29, tzinfo=timezone.utc)))
+    orchestrator = ScanOrchestrator(
+        scan_fn=scan_fn, clock=FakeClock(datetime(2026, 7, 29, tzinfo=timezone.utc))
+    )
     report = orchestrator.run(["example.com", "example.org"], scan_id="20260729-001")
 
     assert report["scan_id"] == "20260729-001"

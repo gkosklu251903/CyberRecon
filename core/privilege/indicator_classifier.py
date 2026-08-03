@@ -24,6 +24,7 @@ class RawIndicatorCandidate:
     matched_known_risk: bool = False
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+
 DEFAULT_SEVERITY_BY_CATEGORY = {
     "SUDO": "HIGH",
     "SUID": "MEDIUM",

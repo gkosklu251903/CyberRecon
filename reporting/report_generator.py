@@ -71,7 +71,9 @@ def build_report(
     asset_correlation_results = AssetFindingCorrelationEngine().correlate(
         findings=all_findings,
         target=scan_result.get("target", ""),
-        condition_correlations=(decision_engine_report.get("advanced_risk", {}) or {}).get("correlations", []),
+        condition_correlations=(decision_engine_report.get("advanced_risk", {}) or {}).get(
+            "correlations", []
+        ),
         lifecycles=lifecycles or [],
     )
 
@@ -147,7 +149,9 @@ def build_report(
     # Ders 34: Security Posture Engine - combines Ders 31's risk, Ders 33's correlation
     # (computed just above) and Ders 32's history/trend into one overall score/grade,
     # rather than a fourth independent scoring pass.
-    risk_trend = (historical or {}).get("risk_trend", {}).get("trend") if (historical or {}).get("available") else None
+    risk_trend = (
+        (historical or {}).get("risk_trend", {}).get("trend") if (historical or {}).get("available") else None
+    )
     security_posture = SecurityPostureEngine().evaluate(
         target=scan_result.get("target", ""),
         findings=all_findings,

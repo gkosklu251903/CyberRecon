@@ -37,7 +37,13 @@ HEADER_NAME_TO_CONDITION = {
 
 # Reports that already emit finding "type" tags in <report>["decision_payload"]["findings"]
 # (see decision_engine/mappings.py's WEBFINDING_TO_OWASP/MITRE keys for the vocabulary).
-TYPE_TAGGED_REPORTS = ("web_analysis", "secret_discovery", "api_discovery", "tech_fingerprint", "auth_session")
+TYPE_TAGGED_REPORTS = (
+    "web_analysis",
+    "secret_discovery",
+    "api_discovery",
+    "tech_fingerprint",
+    "auth_session",
+)
 
 
 class RuleBasedDecisionEngine:
@@ -96,7 +102,9 @@ class RuleBasedDecisionEngine:
         overall_risk = decision_report.get("risk_level", "Unknown")
         attack_surface_score = self.scoring_engine.attack_surface_score(reports)
         exposure_score = self.scoring_engine.exposure_score(reports, conditions)
-        security_score = self.scoring_engine.security_score(overall_score, attack_surface_score, exposure_score)
+        security_score = self.scoring_engine.security_score(
+            overall_score, attack_surface_score, exposure_score
+        )
 
         return {
             "overall_score": overall_score,
@@ -224,11 +232,11 @@ class RuleBasedDecisionEngine:
         cms = tech_fingerprint_report.get("cms", {}) or {}
         detected_name = cms.get("detected")
         if detected_name:
-            candidate = next(
-                (c for c in cms.get("candidates", []) if c.get("name") == detected_name), None
-            )
+            candidate = next((c for c in cms.get("candidates", []) if c.get("name") == detected_name), None)
             evidence_count = len(candidate.get("evidence", [])) if candidate else 0
-            score = self.confidence_engine.score_technology(evidence_count, confirmed=bool(cms.get("version")))
+            score = self.confidence_engine.score_technology(
+                evidence_count, confirmed=bool(cms.get("version"))
+            )
             confidence["cms"] = {
                 "name": detected_name,
                 "score": score,

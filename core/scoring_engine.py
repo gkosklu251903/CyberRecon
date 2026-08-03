@@ -30,7 +30,9 @@ class ScoringEngine:
         swagger_found = bool(reports.get("api_discovery", {}).get("swagger", {}).get("found"))
         graphql_introspection = "graphql_introspection_enabled" in conditions
         git_exposed = bool(reports.get("secret_discovery", {}).get("git_exposure", {}).get("exposed"))
-        directory_listing = bool(reports.get("secret_discovery", {}).get("directory_listing", {}).get("directories"))
+        directory_listing = bool(
+            reports.get("secret_discovery", {}).get("directory_listing", {}).get("directories")
+        )
         secrets_count = len(reports.get("secret_discovery", {}).get("secrets", {}).get("matches", []))
 
         score = (

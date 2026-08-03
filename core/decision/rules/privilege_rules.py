@@ -5,6 +5,7 @@ CRON/SCHEDULED_TASK) is worth escalating; a low-confidence "potential" indicator
 corroborating evidence is worth noting but not chasing first - both signals already live
 on PrivilegeIndicator.confidence_label/risk_score, so this rule just narrates them.
 """
+
 from __future__ import annotations
 
 from typing import Any, List

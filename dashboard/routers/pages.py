@@ -4,6 +4,7 @@ open (no auth): this is the local dashboard UI, not the item 4 "management endpo
 surface - see the module docstring on dashboard/routers/scan.py for the same boundary
 applied there.
 """
+
 from __future__ import annotations
 
 import json

@@ -34,7 +34,12 @@ class CorrelationGraphBuilder:
 
         for result in results:
             asset_id = f"{NODE_ASSET}:{result.asset}"
-            add_node(asset_id, NODE_ASSET, result.asset, {"priority": result.priority, "correlation_score": result.correlation_score})
+            add_node(
+                asset_id,
+                NODE_ASSET,
+                result.asset,
+                {"priority": result.priority, "correlation_score": result.correlation_score},
+            )
 
             for finding in result.findings:
                 title = finding.get("title")
@@ -55,13 +60,23 @@ class CorrelationGraphBuilder:
                     correlation_id,
                     NODE_CORRELATION,
                     correlation.type,
-                    {"confidence": correlation.confidence, "weight": correlation.weight, "label": correlation.label},
+                    {
+                        "confidence": correlation.confidence,
+                        "weight": correlation.weight,
+                        "label": correlation.label,
+                    },
                 )
                 edges.append({"source": asset_id, "relationship": "correlated_by", "target": correlation_id})
                 for title in correlation.finding_titles:
                     finding_id = f"{NODE_FINDING}:{title}"
                     if finding_id in seen_node_ids:
-                        edges.append({"source": finding_id, "relationship": "participates_in", "target": correlation_id})
+                        edges.append(
+                            {
+                                "source": finding_id,
+                                "relationship": "participates_in",
+                                "target": correlation_id,
+                            }
+                        )
 
         return {"nodes": nodes, "edges": edges}
 

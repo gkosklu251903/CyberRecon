@@ -10,6 +10,7 @@ pattern. Status is read back from WorkflowManager's own on-disk checkpoint (Ders
 8), which already updates live as each step completes - no separate in-memory tracking
 needed here.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -24,7 +25,9 @@ def _manager() -> WorkflowManager:
     return WorkflowManager()
 
 
-async def _run_in_background(manager: WorkflowManager, target: str, configuration: Dict[str, Any], resume: bool) -> None:
+async def _run_in_background(
+    manager: WorkflowManager, target: str, configuration: Dict[str, Any], resume: bool
+) -> None:
     try:
         await asyncio.to_thread(manager.run, target, configuration, resume)
     except Exception:  # noqa: BLE001 - WorkflowManager.run() already persists a FAILED

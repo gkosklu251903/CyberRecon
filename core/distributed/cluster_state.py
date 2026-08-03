@@ -7,6 +7,7 @@
 One immutable snapshot of the whole cluster at a point in time - what `cluster status`
 (item 14) and `--format json` (item 17) both render from.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

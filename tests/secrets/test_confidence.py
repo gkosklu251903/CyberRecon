@@ -36,8 +36,12 @@ def test_context_boost_raises_confidence():
     line earns more confidence back."""
     engine = ConfidenceEngine(CONFIG)
 
-    without_context = engine.score(pattern_strength=0.35, has_context_boost=False, entropy_score=0.2, source="html")
-    with_context = engine.score(pattern_strength=0.35, has_context_boost=True, entropy_score=0.2, source="html")
+    without_context = engine.score(
+        pattern_strength=0.35, has_context_boost=False, entropy_score=0.2, source="html"
+    )
+    with_context = engine.score(
+        pattern_strength=0.35, has_context_boost=True, entropy_score=0.2, source="html"
+    )
 
     assert with_context > without_context
 
@@ -45,8 +49,12 @@ def test_context_boost_raises_confidence():
 def test_entropy_boost_only_applies_above_threshold():
     engine = ConfidenceEngine(CONFIG)
 
-    low_entropy = engine.score(pattern_strength=0.5, has_context_boost=False, entropy_score=0.2, source="html")
-    high_entropy = engine.score(pattern_strength=0.5, has_context_boost=False, entropy_score=0.9, source="html")
+    low_entropy = engine.score(
+        pattern_strength=0.5, has_context_boost=False, entropy_score=0.2, source="html"
+    )
+    high_entropy = engine.score(
+        pattern_strength=0.5, has_context_boost=False, entropy_score=0.9, source="html"
+    )
 
     assert high_entropy > low_entropy
 
@@ -66,7 +74,9 @@ def test_source_boost_applies_for_environment_files():
 def test_score_is_capped_at_one():
     engine = ConfidenceEngine(CONFIG)
 
-    score = engine.score(pattern_strength=0.9, has_context_boost=True, entropy_score=0.9, source="environment_file")
+    score = engine.score(
+        pattern_strength=0.9, has_context_boost=True, entropy_score=0.9, source="environment_file"
+    )
 
     assert score <= 1.0
 

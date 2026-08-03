@@ -6,6 +6,7 @@ dashboard (item 14) subscribes to redraw progress; a future plugin system (item 
 explicit forward-reference) can subscribe the same way without any of this module
 changing.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

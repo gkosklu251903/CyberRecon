@@ -8,6 +8,7 @@ module computes that bonus once (`correlation_bonus`) so both the rule (for the
 explainable reason) and core/decision/decision_engine.py (for the actual risk dimension
 fed into scoring) use exactly the same number.
 """
+
 from __future__ import annotations
 
 from typing import Any, List

@@ -63,8 +63,12 @@ def test_list_sessions_returns_sorted_ids(tmp_path):
 
 def test_latest_for_target_picks_most_recently_updated(tmp_path):
     manager = SessionManager(directory=tmp_path)
-    manager.save(CTFSession(id="CTF-2026-001", target="lab.local", started_at="t", updated_at="2026-01-01T00:00:00Z"))
-    manager.save(CTFSession(id="CTF-2026-002", target="lab.local", started_at="t", updated_at="2026-01-02T00:00:00Z"))
+    manager.save(
+        CTFSession(id="CTF-2026-001", target="lab.local", started_at="t", updated_at="2026-01-01T00:00:00Z")
+    )
+    manager.save(
+        CTFSession(id="CTF-2026-002", target="lab.local", started_at="t", updated_at="2026-01-02T00:00:00Z")
+    )
 
     latest = manager.latest_for_target("lab.local")
 

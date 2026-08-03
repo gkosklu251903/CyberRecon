@@ -11,6 +11,7 @@ kept at a different import path (core.decision.decision_engine) so the two never
 core/decision/ never runs, exploits, or confirms anything; every recommendation it
 produces is a safe analysis step (item 20).
 """
+
 from __future__ import annotations
 
 import json
@@ -40,10 +41,8 @@ from core.mitre_mapper import MitreMapper
 from models.decision import (
     CATEGORY_CREDENTIAL,
     CATEGORY_ENUMERATION,
-    CATEGORY_EVIDENCE,
     CATEGORY_MANUAL_REVIEW,
     CATEGORY_PRIVILEGE,
-    CATEGORY_RECON,
     CATEGORY_SECRET,
     CATEGORY_VULNERABILITY,
     CATEGORY_WEB_ANALYSIS,
@@ -236,7 +235,10 @@ class DecisionEngine(object):
         score = self.scoring.score(risk_dim, exposure_dim, confidence_dim, criticality_dim)
         priority = self.priority.priority_for(score)
         reason = DecisionReason(
-            rule_id="R000", description=description, evidence_ids=[item.id for item in group.evidence], contribution=score
+            rule_id="R000",
+            description=description,
+            evidence_ids=[item.id for item in group.evidence],
+            contribution=score,
         )
 
         return Decision(

@@ -60,7 +60,9 @@ class AttackSurfaceEngine:
         self.trend = trend or SurfaceTrend(config=self.config)
         self.top_risky_count = self.config.get("top_risky_count", 5)
 
-    def build(self, target: str, graph: Optional[Dict[str, Any]] = None, record_trend: bool = False) -> AttackSurface:
+    def build(
+        self, target: str, graph: Optional[Dict[str, Any]] = None, record_trend: bool = False
+    ) -> AttackSurface:
         assets, edges = self.asset_manager.build(graph)
         self.exposure_analyzer.analyze(assets)
         self.criticality_analyzer.analyze(assets)

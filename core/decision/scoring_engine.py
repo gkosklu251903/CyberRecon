@@ -10,6 +10,7 @@ per-dimension breakdown, kept as two separate methods so
 core/decision/explanation_engine.py can show *how* a score was built (item 32), not just
 the final number.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
@@ -23,7 +24,9 @@ class ScoringEngine(object):
         weights = self.config.get("scoring", {}).get("weights", DEFAULT_WEIGHTS)
         self.weights = {**DEFAULT_WEIGHTS, **weights}
 
-    def breakdown(self, risk: float, exposure: float, confidence: float, criticality: float) -> Dict[str, float]:
+    def breakdown(
+        self, risk: float, exposure: float, confidence: float, criticality: float
+    ) -> Dict[str, float]:
         return {
             "risk": risk * self.weights["risk"],
             "exposure": exposure * self.weights["exposure"],

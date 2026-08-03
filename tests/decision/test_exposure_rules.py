@@ -11,14 +11,24 @@ from models.secret import API_KEY, Secret
 
 
 def _asset(exposure_class, exposure=80):
-    return SurfaceAsset(id="A-1", type=DOMAIN, value="app.internal", exposure=exposure, exposure_class=exposure_class)
+    return SurfaceAsset(
+        id="A-1", type=DOMAIN, value="app.internal", exposure=exposure, exposure_class=exposure_class
+    )
 
 
 def _secret(risk_level="HIGH"):
     return Secret(
-        id="S-001", type=API_KEY, source="html", location="app.internal/x.js", fingerprint="f",
-        confidence=0.8, confidence_label="HIGH", severity="HIGH", masked_value="***",
-        risk_score=70, risk_level=risk_level,
+        id="S-001",
+        type=API_KEY,
+        source="html",
+        location="app.internal/x.js",
+        fingerprint="f",
+        confidence=0.8,
+        confidence_label="HIGH",
+        severity="HIGH",
+        masked_value="***",
+        risk_score=70,
+        risk_level=risk_level,
     )
 
 
@@ -34,7 +44,9 @@ def test_public_asset_with_findings_raises_priority():
 
 def test_internal_asset_with_only_low_risk_findings_lowers_priority():
     """Ders 43 item 15: Internal-only + Low Risk -> priority azalt."""
-    group = AssetGroup(asset_key="app.internal", asset=_asset(EXPOSURE_INTERNAL), secrets=[_secret(risk_level="LOW")])
+    group = AssetGroup(
+        asset_key="app.internal", asset=_asset(EXPOSURE_INTERNAL), secrets=[_secret(risk_level="LOW")]
+    )
     context = DecisionContext(target="app.internal", config={})
 
     matches = ExposureRule().evaluate(group, context)

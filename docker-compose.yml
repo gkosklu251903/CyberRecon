@@ -1,4 +1,62 @@
 services:
+  # PostgreSQL - the production persistence backend (database/session.py resolves to
+  # this whenever CYBERRECON_ENV=production; SQLite is used otherwise). Schema is
+  # created automatically on first `backend` boot (database.session.init_db()'s
+  # create-all-if-missing) - no manual migration step needed for a fresh stack. Run
+  # `alembic upgrade head` inside the `backend` container after pulling schema changes
+  # on top of an already-existing database.
+  postgres:
+    image: postgres:16-alpine
+    container_name: cyberrecon-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cyberrecon}
+      POSTGRES_USER: ${POSTGRES_USER:-cyberrecon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cyberrecon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # FastAPI REST API + web backend (dashboard/), same image as the `cyberrecon` CLI
+  # runner below, just started with the `dashboard` subcommand instead.
+  backend:
+    build: .
+    image: cyberrecon:latest
+    container_name: cyberrecon-backend
+    command: ["dashboard", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      CYBERRECON_ENV: production
+      CYBERRECON_DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-cyberrecon}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/${POSTGRES_DB:-cyberrecon}"
+      CYBERRECON_JWT_SECRET: ${CYBERRECON_JWT_SECRET:-changeme-dev-secret-do-not-use-in-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./output:/app/output
+      - ./config:/app/config
+      - ./wordlists:/app/wordlists
+
+  # React + TypeScript dashboard (frontend/), built and served by nginx, which
+  # reverse-proxies /backend-api and /ws to the `backend` service - see
+  # docker/frontend.Dockerfile and frontend/nginx.conf.
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend.Dockerfile
+    container_name: cyberrecon-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+  # Ad-hoc CLI runner - unrelated to the backend/frontend/postgres stack above, still
+  # works exactly as before:
+  #   docker compose run --rm cyberrecon scan example.com --all --profile web
   cyberrecon:
     build: .
     image: cyberrecon:latest
@@ -13,11 +71,6 @@ services:
       - ./output:/app/output
       - ./config:/app/config
       - ./wordlists:/app/wordlists
-    # Usage:
-    #   docker compose run --rm cyberrecon scan example.com --all --profile web
 
-  # Future services (database, cache, etc.) can be added here, e.g.:
-  # postgres:
-  #   image: postgres:16-alpine
-  # redis:
-  #   image: redis:7-alpine
+volumes:
+  postgres_data:

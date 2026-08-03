@@ -10,6 +10,7 @@ Thresholds are config-driven (item 8's explicit requirement), never hardcoded - 
 default table above is only what `config/decision.yaml`'s `thresholds` list ships as its
 default values.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional

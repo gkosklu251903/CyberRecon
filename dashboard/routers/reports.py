@@ -3,6 +3,7 @@
 `/api/scan/{id}/report/{fmt}` the UI already uses, which is left untouched for
 compatibility) - read access requires being logged in (VIEWER).
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List

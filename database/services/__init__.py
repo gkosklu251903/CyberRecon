@@ -5,4 +5,5 @@ imports `database.repositories` or constructs a `database.session.session_scope(
 itself. Keeping that boundary means a transaction never spans code this package doesn't
 own, and every table's read/write shape has exactly one place it's defined.
 """
+
 from __future__ import annotations

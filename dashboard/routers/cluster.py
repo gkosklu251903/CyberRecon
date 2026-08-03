@@ -3,6 +3,7 @@ core/distributed/coordinator.Coordinator (nothing under dashboard/ called it bef
 ders). Read access requires VIEWER; restart-worker is a management action requiring
 ADMIN.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List
@@ -29,7 +30,9 @@ async def cluster_workers() -> StandardResponse:
     return StandardResponse.ok(data=workers, metadata={"count": len(workers)})
 
 
-@router.post("/restart-worker", response_model=StandardResponse, dependencies=[Depends(require_role(ROLE_ADMIN))])
+@router.post(
+    "/restart-worker", response_model=StandardResponse, dependencies=[Depends(require_role(ROLE_ADMIN))]
+)
 async def restart_worker(payload: RestartWorkerRequest) -> StandardResponse:
     if not cluster_service.restart_worker(payload.node_id):
         raise HTTPException(status_code=404, detail=f"No worker node {payload.node_id!r} registered.")

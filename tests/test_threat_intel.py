@@ -184,7 +184,9 @@ def test_certificate_provider_invalid_domain_short_circuits():
 
 
 def test_certificate_provider_extracts_san_and_fingerprint():
-    cert_der = _generate_self_signed_cert("example.com", ["example.com", "api.example.com", "www.example.com"])
+    cert_der = _generate_self_signed_cert(
+        "example.com", ["example.com", "api.example.com", "www.example.com"]
+    )
     provider = CertificateProvider(connector=lambda domain, port: cert_der)
 
     result = provider.lookup("example.com")
@@ -250,7 +252,9 @@ def test_domain_provider_passive_subdomains_dedupes_across_sources():
     dns_records = {"CNAME": ["api.example.com"], "A": ["api.example.com", "not-related.org"]}
     san_hostnames = ["api.example.com", "www.example.com", "example.com"]
 
-    entries = provider.passive_subdomains("example.com", dns_records, san_hostnames, "2026-07-29T00:00:00+00:00")
+    entries = provider.passive_subdomains(
+        "example.com", dns_records, san_hostnames, "2026-07-29T00:00:00+00:00"
+    )
 
     by_host = {entry["hostname"]: entry for entry in entries}
     assert set(by_host) == {"api.example.com", "www.example.com"}
@@ -348,10 +352,16 @@ def test_engine_duplicate_ip_lookup_is_served_from_cache():
 def test_engine_builds_full_report_shape():
     cert_der = _generate_self_signed_cert("example.com", ["example.com", "api.example.com"])
     engine = ThreatIntelEngine(
-        ip_provider=IPProvider(asn_provider=ASNProvider(resolver=FakeResolver(answers={
-            "34.216.184.93.origin.asn.cymru.com": "64500 | 93.184.216.0/24 | US | ARIN | 2000-01-01",
-            "AS64500.asn.cymru.com": "64500 | US | ARIN | 2000-01-01 | EXAMPLE-NET, US",
-        }))),
+        ip_provider=IPProvider(
+            asn_provider=ASNProvider(
+                resolver=FakeResolver(
+                    answers={
+                        "34.216.184.93.origin.asn.cymru.com": "64500 | 93.184.216.0/24 | US | ARIN | 2000-01-01",
+                        "AS64500.asn.cymru.com": "64500 | US | ARIN | 2000-01-01 | EXAMPLE-NET, US",
+                    }
+                )
+            )
+        ),
         certificate_provider=CertificateProvider(connector=lambda domain, port: cert_der),
     )
 

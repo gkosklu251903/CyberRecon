@@ -2,6 +2,7 @@
 `database/migrations/env.py`'s autogenerate both see every model on `Base.metadata`
 just by importing this one module.
 """
+
 from __future__ import annotations
 
 from database.models.evidence import Evidence

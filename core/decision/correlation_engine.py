@@ -8,6 +8,7 @@ This module's only job is grouping: it says nothing about score or priority (tha
 core/decision/scoring_engine.py and rules/correlation_rules.py), only "these findings
 belong to the same asset".
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

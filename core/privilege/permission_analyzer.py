@@ -68,7 +68,9 @@ class PermissionAnalyzer:
 
     def __init__(self, config: Optional[Dict[str, Any]] = None) -> None:
         self.config = config if config is not None else load_privilege_config()
-        self.sensitive_paths: Dict[str, List[str]] = self.config.get("sensitive_paths", DEFAULT_SENSITIVE_PATHS)
+        self.sensitive_paths: Dict[str, List[str]] = self.config.get(
+            "sensitive_paths", DEFAULT_SENSITIVE_PATHS
+        )
         self.elevated_contexts: Dict[str, List[str]] = self.config.get(
             "elevated_contexts", DEFAULT_ELEVATED_CONTEXTS
         )
@@ -134,13 +136,16 @@ class PermissionAnalyzer:
             owner=owner,
             platform=PLATFORM_WINDOWS,
             writable_by_current_user=writable,
-            elevated_context=owner in self.elevated_contexts.get("windows", DEFAULT_ELEVATED_CONTEXTS["windows"]),
+            elevated_context=owner
+            in self.elevated_contexts.get("windows", DEFAULT_ELEVATED_CONTEXTS["windows"]),
             sensitive=self._is_sensitive(path, "windows"),
             is_direct_evidence=is_direct,
             raw=raw,
         )
 
-    def _windows_writable(self, acl: List[Dict[str, Any]], current_user: str, current_groups: List[str]) -> bool:
+    def _windows_writable(
+        self, acl: List[Dict[str, Any]], current_user: str, current_groups: List[str]
+    ) -> bool:
         identities = {current_user, "Everyone", *(current_groups or [])}
         for entry in acl:
             identity = entry.get("identity", "")

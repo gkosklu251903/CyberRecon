@@ -20,12 +20,19 @@ def _scan_result(score: int, priority: str, severity_summary: dict, findings: li
 
 
 def _finding(title: str, category: str = "Header", severity: str = "High", score: int = 60) -> dict:
-    return {"title": title, "category": category, "severity": severity, "risk": {"score": score, "priority": "HIGH"}}
+    return {
+        "title": title,
+        "category": category,
+        "severity": severity,
+        "risk": {"score": score, "priority": "HIGH"},
+    }
 
 
 def test_record_creates_and_persists_a_snapshot(tmp_path):
     manager = HistoryManager(history_dir=tmp_path)
-    result = _scan_result(78, "High", {"critical": 2, "high": 4, "medium": 5, "low": 1, "info": 0}, [_finding("A")])
+    result = _scan_result(
+        78, "High", {"critical": 2, "high": 4, "medium": 5, "low": 1, "info": 0}, [_finding("A")]
+    )
 
     snapshot = manager.record(target="example.com", scan_result=result, scan_id="S1")
 
@@ -81,8 +88,12 @@ def test_compare_available_after_two_scans_with_deltas(tmp_path):
 
 def test_record_updates_finding_lifecycles(tmp_path):
     manager = HistoryManager(history_dir=tmp_path)
-    manager.record(target="example.com", scan_result=_scan_result(70, "High", {}, [_finding("A")]), scan_id="S1")
-    manager.record(target="example.com", scan_result=_scan_result(70, "High", {}, [_finding("A")]), scan_id="S2")
+    manager.record(
+        target="example.com", scan_result=_scan_result(70, "High", {}, [_finding("A")]), scan_id="S1"
+    )
+    manager.record(
+        target="example.com", scan_result=_scan_result(70, "High", {}, [_finding("A")]), scan_id="S2"
+    )
 
     lifecycles = manager.get_lifecycles("example.com")
     assert len(lifecycles) == 1
@@ -103,10 +114,16 @@ def test_multi_target_histories_are_independent(tmp_path):
 def test_get_history_sorted_by_timestamp(tmp_path):
     manager = HistoryManager(history_dir=tmp_path)
     manager.record(
-        target="example.com", scan_result=_scan_result(50, "Medium", {}, []), scan_id="S1", timestamp="2026-07-01T00:00:00+00:00"
+        target="example.com",
+        scan_result=_scan_result(50, "Medium", {}, []),
+        scan_id="S1",
+        timestamp="2026-07-01T00:00:00+00:00",
     )
     manager.record(
-        target="example.com", scan_result=_scan_result(40, "Low", {}, []), scan_id="S2", timestamp="2026-06-01T00:00:00+00:00"
+        target="example.com",
+        scan_result=_scan_result(40, "Low", {}, []),
+        scan_id="S2",
+        timestamp="2026-06-01T00:00:00+00:00",
     )
 
     history = manager.get_history("example.com")

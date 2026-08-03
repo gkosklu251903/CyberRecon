@@ -94,7 +94,9 @@ def test_exposure_internet_when_public_ip_resolves():
 def test_exposure_internal_when_all_resolved_ips_are_private():
     network_report = {"ip_addresses": ["192.168.1.10"]}
     threat_intel_report = {"ip": [{"address": "192.168.1.10", "hosting_type": "Private/Reserved"}]}
-    result = _engine().evaluate([], set(), network_report=network_report, threat_intel_report=threat_intel_report)
+    result = _engine().evaluate(
+        [], set(), network_report=network_report, threat_intel_report=threat_intel_report
+    )
     assert result["exposure"] == "INTERNAL"
 
 

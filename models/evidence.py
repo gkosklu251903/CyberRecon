@@ -39,7 +39,9 @@ EVIDENCE_TYPES = (
 # recon -> ... -> flag progression. Two evidence items on the same asset are linked
 # lowest-rank-first by core/ctf/evidence_chain.py; ties (e.g. two SECRET items) fall back
 # to timestamp order.
-EVIDENCE_TYPE_RANK: Dict[str, int] = {evidence_type: index for index, evidence_type in enumerate(EVIDENCE_TYPES)}
+EVIDENCE_TYPE_RANK: Dict[str, int] = {
+    evidence_type: index for index, evidence_type in enumerate(EVIDENCE_TYPES)
+}
 
 # Item 18's source vocabulary. NMAP is kept for a future/plugin-reported external-tool
 # source and for user-supplied evidence that names it explicitly - CyberRecon's own port

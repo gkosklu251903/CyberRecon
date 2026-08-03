@@ -15,8 +15,20 @@ def _sample_report(**overrides):
         "graph": {"top_risk_nodes": [], "attack_paths": []},
         "decision_engine": {
             "priority_findings": [
-                {"title": "Missing CSP", "category": "Header", "severity": "Low", "confidence": 80, "risk": {"score": 20}},
-                {"title": "Missing Auth", "category": "API", "severity": "High", "confidence": 90, "risk": {"score": 70}},
+                {
+                    "title": "Missing CSP",
+                    "category": "Header",
+                    "severity": "Low",
+                    "confidence": 80,
+                    "risk": {"score": 20},
+                },
+                {
+                    "title": "Missing Auth",
+                    "category": "API",
+                    "severity": "High",
+                    "confidence": 90,
+                    "risk": {"score": 70},
+                },
             ],
             "mitre_tactic_summary": {"Initial Access": 1},
             "mitre_mappings": [],
@@ -27,7 +39,13 @@ def _sample_report(**overrides):
         },
         "asset_correlation": [],
         "security_posture": {
-            "security_posture": {"score": 74, "grade": "C", "risk": "MEDIUM", "trend": "STABLE", "decision_priority": "MEDIUM"},
+            "security_posture": {
+                "score": 74,
+                "grade": "C",
+                "risk": "MEDIUM",
+                "trend": "STABLE",
+                "decision_priority": "MEDIUM",
+            },
             "findings": {"Critical": 0, "High": 1, "Medium": 0, "Low": 1, "Info": 0},
             "lifecycle": {"new": 2, "persistent": 0, "resolved": 0},
             "breakdown": [],

@@ -60,7 +60,9 @@ def test_mask_disabled_returns_fully_redacted():
 
 
 def test_build_flag_evidence_never_carries_the_raw_value():
-    detector = FlagDetector({"flags": {"enabled": True, "patterns": [r"FLAG\{[^}]{1,200}\}"], "loose_pattern": r"$^"}})
+    detector = FlagDetector(
+        {"flags": {"enabled": True, "patterns": [r"FLAG\{[^}]{1,200}\}"], "loose_pattern": r"$^"}}
+    )
     classifier = FlagClassifier(CONFIG)
     candidates = detector.detect({"html": "FLAG{secret_example_123}"})
 
@@ -73,7 +75,9 @@ def test_build_flag_evidence_never_carries_the_raw_value():
 
 
 def test_build_flag_evidence_ids_are_sequential():
-    detector = FlagDetector({"flags": {"enabled": True, "patterns": [r"FLAG\{[^}]{1,200}\}"], "loose_pattern": r"$^"}})
+    detector = FlagDetector(
+        {"flags": {"enabled": True, "patterns": [r"FLAG\{[^}]{1,200}\}"], "loose_pattern": r"$^"}}
+    )
     classifier = FlagClassifier(CONFIG)
     candidates = detector.detect({"html": "FLAG{one} then FLAG{two}"})
 

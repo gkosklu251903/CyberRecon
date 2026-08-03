@@ -93,7 +93,9 @@ class PassiveReconPipeline:
 
         return self._build_report(target_domain, assets)
 
-    def _build_scope_manager(self, normalized_target: str, scope_config: Optional[ScopeConfig]) -> ScopeManager:
+    def _build_scope_manager(
+        self, normalized_target: str, scope_config: Optional[ScopeConfig]
+    ) -> ScopeManager:
         config = scope_config or ScopeConfig()
         allowed = list(config.allowed_domains)
         if normalized_target not in allowed:

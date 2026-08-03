@@ -20,7 +20,9 @@ class TechnologyInsightPlugin(TechPlugin):
         tech_fingerprint_report = shared_results.get("tech_fingerprint", {}) or {}
 
         technologies = [
-            technology.get("name") for technology in technology_report.get("technologies", []) if technology.get("name")
+            technology.get("name")
+            for technology in technology_report.get("technologies", [])
+            if technology.get("name")
         ]
         cms = (tech_fingerprint_report.get("cms") or {}).get("detected")
 

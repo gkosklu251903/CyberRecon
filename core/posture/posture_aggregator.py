@@ -9,8 +9,8 @@ from core.history.trend_analyzer import TrendAnalyzer
 from core.posture.posture_analyzer import load_posture_config
 from core.posture.posture_grader import PostureGrader
 from models.posture_snapshot import PostureSnapshot
-from models.security_posture import SecurityPosture
 from models.risk_trend import TREND_STABLE, RiskTrend
+from models.security_posture import SecurityPosture
 
 DEFAULT_POSTURE_HISTORY_DIR = Path(__file__).resolve().parents[2] / "data" / "history" / "posture"
 SNAPSHOTS_FILE = "posture_snapshots.json"
@@ -38,7 +38,10 @@ class PostureAggregator:
         headline number. An empty scan set has no meaningful posture at all, so it's
         reported as such rather than a fabricated 0."""
         if not postures:
-            return {"targets": [], "overall": {"score": 0, "grade": "F", "risk": "CRITICAL", "targets_scored": 0}}
+            return {
+                "targets": [],
+                "overall": {"score": 0, "grade": "F", "risk": "CRITICAL", "targets_scored": 0},
+            }
 
         overall_score = round(sum(posture.score for posture in postures) / len(postures))
         return {
@@ -57,7 +60,10 @@ class PostureAggregator:
         object itself - e.g. core/cli.py's multi-target path, which builds each target's
         full report independently and only needs the headline numbers back here."""
         if not entries:
-            return {"targets": [], "overall": {"score": 0, "grade": "F", "risk": "CRITICAL", "targets_scored": 0}}
+            return {
+                "targets": [],
+                "overall": {"score": 0, "grade": "F", "risk": "CRITICAL", "targets_scored": 0},
+            }
 
         overall_score = round(sum(entry["score"] for entry in entries) / len(entries))
         return {
@@ -85,7 +91,9 @@ class PostureAggregator:
 
     def get_snapshots(self, target: str) -> List[PostureSnapshot]:
         snapshots = [
-            PostureSnapshot.from_dict(entry) for entry in self.store.read_all() if entry.get("target") == target
+            PostureSnapshot.from_dict(entry)
+            for entry in self.store.read_all()
+            if entry.get("target") == target
         ]
         return sorted(snapshots, key=lambda snapshot: snapshot.timestamp)
 

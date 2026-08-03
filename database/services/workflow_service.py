@@ -5,6 +5,7 @@ is written to accept exactly the shape `core/workflow/workflow_state.WorkflowSta
 to_dict()` already produces, so `dashboard/services/workflow_service.py` can call it
 straight off a freshly-loaded checkpoint without reshaping anything.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -31,7 +32,9 @@ def _to_dict(workflow: Workflow) -> Dict[str, Any]:
     }
 
 
-def upsert_from_state(workflow_id: str, target: str, status: str, progress: float, **timestamps: Optional[str]) -> Dict[str, Any]:
+def upsert_from_state(
+    workflow_id: str, target: str, status: str, progress: float, **timestamps: Optional[str]
+) -> Dict[str, Any]:
     fields = {
         "target": target,
         "status": status,
@@ -42,7 +45,11 @@ def upsert_from_state(workflow_id: str, target: str, status: str, progress: floa
     with session_scope() as session:
         repo = WorkflowRepository(session)
         workflow = repo.get_by_id(workflow_id)
-        workflow = repo.update(workflow_id, **fields) if workflow is not None else repo.create(id=workflow_id, **fields)
+        workflow = (
+            repo.update(workflow_id, **fields)
+            if workflow is not None
+            else repo.create(id=workflow_id, **fields)
+        )
         return _to_dict(workflow)
 
 

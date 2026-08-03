@@ -3,6 +3,7 @@
 pre-existing (open, UI-facing) `/api/plugins` read-only listing - enable/disable are
 genuinely new capability, gated at ANALYST or higher.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List

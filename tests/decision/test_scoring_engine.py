@@ -19,7 +19,9 @@ def test_score_is_clamped_to_0_100():
 
 
 def test_custom_weights_from_config_change_the_score():
-    engine = ScoringEngine({"scoring": {"weights": {"risk": 1.0, "exposure": 0.0, "confidence": 0.0, "criticality": 0.0}}})
+    engine = ScoringEngine(
+        {"scoring": {"weights": {"risk": 1.0, "exposure": 0.0, "confidence": 0.0, "criticality": 0.0}}}
+    )
     assert engine.score(risk=77, exposure=100, confidence=100, criticality=100) == 77
 
 

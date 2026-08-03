@@ -12,6 +12,7 @@ keep-in-practice choice, not an oversight - `duration_seconds` and `risk_level` 
 only genuinely new columns beyond what dashboard/store.py already tracked, plus the two
 new foreign keys (`target_id`, `workflow_id`) this ders' relational model adds.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -58,7 +59,9 @@ class Scan(Base):
     report_pdf_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     summary: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False, index=True
+    )
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     target_ref: Mapped[Optional["Target"]] = relationship(back_populates="scans")

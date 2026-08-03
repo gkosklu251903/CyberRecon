@@ -4,6 +4,7 @@ A "report" and a "scan" share the same id in this dashboard (one report per comp
 scan) - this module re-shapes dashboard/store.py's scan rows into report-shaped
 responses rather than introducing a second, parallel report identity.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

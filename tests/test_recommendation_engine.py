@@ -99,7 +99,11 @@ def test_shared_id_deduplicates_into_one_recommendation(tmp_path):
 
     assert len(recommendations) == 1
     rec = recommendations[0]
-    assert set(rec.finding_ids) == {"login_page_present", "mfa_not_detected", "session_cookie_missing_httponly"}
+    assert set(rec.finding_ids) == {
+        "login_page_present",
+        "mfa_not_detected",
+        "session_cookie_missing_httponly",
+    }
     assert len(rec.evidence) == 3
 
 

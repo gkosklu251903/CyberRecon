@@ -7,6 +7,7 @@ dashboard/exceptions.py's error envelope, item 15), times it, and logs
 method/path/status/duration - all in one pass so a slow or failing request is visible in
 the log without needing to instrument every router individually.
 """
+
 from __future__ import annotations
 
 import time
