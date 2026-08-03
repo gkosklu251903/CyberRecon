@@ -25,3 +25,8 @@ class PluginContext:
     headers: Dict[str, Any] = field(default_factory=dict)
     ports: List[Any] = field(default_factory=list)
     findings: List[Dict[str, Any]] = field(default_factory=list)
+    # Ders 45 item 5 - read-only visibility into what Ders 41's Evidence Manager and
+    # Ders 43's Decision Engine have already found by the time a plugin runs inside a
+    # Ders 44 Workflow (empty for a plain scan-time plugin run, which predates both).
+    evidence: List[Any] = field(default_factory=list)
+    decisions: List[Any] = field(default_factory=list)

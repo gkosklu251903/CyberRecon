@@ -69,6 +69,7 @@ class Report:
     secrets: Dict[str, Any] = field(default_factory=dict)
     ctf: Dict[str, Any] = field(default_factory=dict)
     privilege: Dict[str, Any] = field(default_factory=dict)
+    decisions: Dict[str, Any] = field(default_factory=dict)
     historical_analysis: Dict[str, Any] = field(default_factory=dict)
     mitre_mapping: Dict[str, Any] = field(default_factory=dict)
     owasp_mapping: Dict[str, Any] = field(default_factory=dict)
@@ -95,6 +96,7 @@ class Report:
             "secrets": self.secrets,
             "ctf": self.ctf,
             "privilege": self.privilege,
+            "decisions": self.decisions,
             "historical_analysis": self.historical_analysis,
             "mitre_mapping": self.mitre_mapping,
             "owasp_mapping": self.owasp_mapping,
@@ -166,6 +168,16 @@ class Report:
             "summary": raw_privilege.get("summary", {}),
             "indicators": raw_privilege.get("indicators", []),
         }
+        raw_decisions = report.get("decisions", {}) or {}
+        decision_items = raw_decisions.get("items", [])
+        decision_priority_counts: Dict[str, int] = {}
+        for item in decision_items:
+            priority = item.get("priority", "INFO")
+            decision_priority_counts[priority] = decision_priority_counts.get(priority, 0) + 1
+        decisions = {
+            "summary": {"total": len(decision_items), "by_priority": decision_priority_counts},
+            "items": decision_items,
+        }
 
         metadata = ReportMetadata(
             report_id=f"R-{datetime.now(timezone.utc):%Y}-{uuid.uuid4().hex[:6].upper()}",
@@ -217,6 +229,11 @@ class Report:
             # ever populated by the standalone `privilege analyze` CLI command, item 23) -
             # this stays an empty dict for every other report, rendering as "no data".
             privilege=privilege,
+            # Ders 43 items 31-34 - "Decision Engine 2.0" report section: every correlated,
+            # scored, explainable Decision this run produced. Like `privilege` above, this
+            # stays empty for a normal scan unless the caller (e.g. `decision analyze
+            # --report`) explicitly populated `report["decisions"]`.
+            decisions=decisions,
             historical_analysis=_build_historical_analysis(historical),
             mitre_mapping={
                 "tactic_summary": decision_engine.get("mitre_tactic_summary", {}),

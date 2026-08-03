@@ -12,6 +12,11 @@ from core.attack_surface.surface_engine import AttackSurfaceEngine
 from core.banner import show_banner
 from core.config_loader import AppConfig, available_profiles, load_config
 from core.ctf.ctf_engine import CTFEngine
+from core.ctf.evidence_manager import EvidenceManager
+from core.decision.action_planner import ActionPlanner
+from core.decision.decision_context import DecisionContext
+from core.decision.decision_engine import DecisionEngine, load_decisions, save_decisions
+from core.decision.explanation_engine import ExplanationEngine
 from core.history.history_manager import HistoryManager
 from core.logger import console, set_level
 from core.logger import warning as log_warning
@@ -28,7 +33,10 @@ from core.target_loader import load_targets
 from core.vulnerability.severity_analyzer import load_vulnerability_config
 from core.vulnerability.vulnerability_cache import VulnerabilityCache, build_source
 from core.vulnerability.vulnerability_engine import VulnerabilityEngine
+from core.workflow.workflow_manager import WorkflowManager, WorkflowValidationError
+from core.workflow.workflow_state import WorkflowState
 from models.evidence import EVIDENCE_TYPES
+from models.secret import Secret
 from models.target import Target
 from plugins.context import PluginContext
 from plugins.manager import PluginManager
@@ -2034,6 +2042,405 @@ def privilege_analyze(
             output_path = report_dir / f"{base_name}.{renderer.extension}"
             renderer.save(model, output_path)
             console.print(f"[green]{fmt.upper()} report saved to {output_path}[/green]")
+
+
+decision_app = typer.Typer(help="Decision Engine 2.0 - correlated scoring & recommendations (Ders 43).")
+app.add_typer(decision_app, name="decision")
+
+DECISION_PRIORITY_STYLE = {"CRITICAL": "red", "HIGH": "red", "MEDIUM": "yellow", "LOW": "dim", "INFO": "dim"}
+
+
+def _print_decision_dashboard(decisions: list) -> None:
+    """Item 31's Decision Dashboard."""
+    console.print(Panel("Top Priorities", title="CyberRecon Decision Engine"))
+    if not decisions:
+        console.print("[green]No decisions generated - nothing stood out to prioritize yet.[/green]")
+        return
+
+    table = Table()
+    table.add_column("Priority")
+    table.add_column("ID")
+    table.add_column("Score")
+    table.add_column("Category")
+    table.add_column("Title")
+    for decision in decisions:
+        style = DECISION_PRIORITY_STYLE.get(decision.priority, "white")
+        table.add_row(f"[{style}]{decision.priority}[/{style}]", decision.id, str(decision.score), decision.category, decision.title)
+    console.print(table)
+    console.print(f"\n[bold]Total Decisions:[/bold] {len(decisions)}")
+
+
+def _print_decision_explanation(decision) -> None:
+    """Item 32's `decision explain` output."""
+    style = DECISION_PRIORITY_STYLE.get(decision.priority, "white")
+    console.print(f"\n[bold]Decision:[/bold] {decision.id}\n")
+    console.print(f"[bold]Priority:[/bold] [{style}]{decision.priority}[/{style}]")
+    console.print(f"[bold]Score:[/bold] {decision.score}\n")
+
+    console.print("[bold]Why?[/bold]")
+    for line in ExplanationEngine().why(decision.reasons):
+        console.print(f"  {line}")
+
+    if decision.evidence_ids:
+        console.print(f"\n[bold]Evidence:[/bold] {', '.join(decision.evidence_ids)}")
+    if decision.mitre_techniques:
+        console.print(f"[bold]MITRE Techniques:[/bold] {', '.join(decision.mitre_techniques)}")
+    console.print(f"\n[bold]Recommended:[/bold] {decision.next_action_detail}")
+
+
+@decision_app.command("analyze")
+def decision_analyze(
+    target: str = typer.Argument(..., help="Target to assess."),
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+    privilege_evidence: Optional[Path] = typer.Option(
+        None,
+        "--privilege-evidence",
+        help="Optional evidence file/directory (Ders 42 item 25) to also correlate privilege "
+        "escalation indicators into the decision.",
+    ),
+    local_privilege: bool = typer.Option(
+        False,
+        "--local-privilege",
+        help="Also safely read-only analyze this local machine for privilege escalation "
+        "indicators (Ders 42) - off by default, opt in explicitly.",
+    ),
+    session_id: Optional[str] = typer.Option(
+        None, "--session", help="Fold in an existing CTF session's progress (Ders 41 item 28)."
+    ),
+    output_format: str = typer.Option("table", "--format", help="table or json."),
+    report: Optional[str] = typer.Option(
+        None, "--report", help="Also render a report: json, html, pdf, or all."
+    ),
+    report_dir: Path = typer.Option(Path("reports"), help="Directory to save the rendered report."),
+) -> None:
+    """Ders 43's Decision Engine 2.0 - correlates vulnerabilities/secrets/privilege
+    indicators found on the same asset into prioritized, explainable recommendations.
+    Every `next_action` is a safe analysis step (item 20): CyberRecon never exploits
+    anything it decides to prioritize."""
+    show_banner()
+    config = load_config()
+    set_level(config.logging.level)
+
+    orchestrator = ScanOrchestrator()
+    scan_id, jobs, rejected = orchestrator.prepare([target])
+    if not jobs:
+        reason = rejected[0]["reason"] if rejected else "invalid target"
+        console.print(f"[red]Cannot assess {target!r}: {reason}[/red]")
+        raise typer.Exit(code=1)
+    job_target = jobs[0].target
+
+    result = Scanner(config).scan(
+        job_target.url,
+        ports=_parse_ports(ports) if ports else None,
+        port_range=port_range or None,
+        scan_id=scan_id,
+    )
+
+    attack_surface = AttackSurfaceEngine().build(target=job_target.host, graph=result.get("graph", {}))
+    vulnerability_matches = VulnerabilityEngine().correlate_from_scan(attack_surface, result)
+    secret_intelligence = SecretIntelligenceEngine().correlate_risk(
+        result.get("secret_intelligence", {}), attack_surface
+    )
+    secrets = [Secret.from_dict(entry) for entry in secret_intelligence.get("secrets", [])]
+    flag_candidates = result.get("flag_detection", {}).get("flags", [])
+
+    privilege_indicators = []
+    if privilege_evidence is not None or local_privilege:
+        privilege_engine = PrivilegeEngine()
+        if privilege_evidence is not None:
+            if not privilege_evidence.exists():
+                console.print(f"[red]Evidence path not found: {privilege_evidence}[/red]")
+                raise typer.Exit(code=1)
+            raw_evidence = (
+                privilege_engine.load_evidence_directory(privilege_evidence)
+                if privilege_evidence.is_dir()
+                else privilege_engine.load_evidence_file(privilege_evidence)
+            )
+        else:
+            raw_evidence = privilege_engine.collect_local()
+        resolved_platform = privilege_engine.detect_platform(raw_evidence)
+        privilege_indicators = privilege_engine.analyze(
+            job_target.host, raw_evidence, platform=resolved_platform, attack_surface=attack_surface
+        )
+
+    evidence_list = EvidenceManager().build(
+        target=job_target.host,
+        attack_surface=attack_surface,
+        secret_intelligence=secret_intelligence,
+        vulnerability_matches=[match.to_dict() for match in vulnerability_matches],
+        flag_candidates=flag_candidates,
+        privilege_indicators=[indicator.to_dict() for indicator in privilege_indicators] or None,
+    )
+
+    ctf_progress: Dict[str, Any] = {}
+    if session_id:
+        ctf_engine = CTFEngine()
+        session = ctf_engine.session_manager.load(session_id)
+        if session is None:
+            console.print(f"[red]No CTF session found with id {session_id!r}.[/red]")
+            raise typer.Exit(code=1)
+        ctf_progress = session.progress or {}
+
+    context = DecisionContext(
+        target=job_target.host,
+        assets=attack_surface.assets,
+        evidence=evidence_list,
+        vulnerabilities=vulnerability_matches,
+        secrets=secrets,
+        privilege_indicators=privilege_indicators,
+        attack_surface=attack_surface,
+        ctf_progress=ctf_progress,
+    )
+    decisions = DecisionEngine().analyze(context)
+    save_decisions(job_target.host, decisions)
+
+    console.print(f"\n[bold]Target:[/bold] {job_target.host}\n")
+    _print_decision_dashboard(decisions)
+
+    if output_format == "json":
+        console.print_json(json.dumps({"decisions": [decision.to_dict() for decision in decisions]}, ensure_ascii=False))
+
+    if report:
+        formats = list(REPORT_RENDERERS) if report == "all" else [report]
+        unknown = [fmt for fmt in formats if fmt not in REPORT_RENDERERS]
+        if unknown:
+            console.print(f"[red]Unknown format(s): {', '.join(unknown)}. Use json, html, pdf, or all.[/red]")
+            raise typer.Exit(code=1)
+
+        minimal_report = {
+            "target": job_target.host,
+            "url": job_target.url,
+            "http": {},
+            "decision_engine": {},
+            "security_posture": {},
+            "decisions": {"items": [decision.to_dict() for decision in decisions]},
+        }
+        model = Report.from_scan_report(minimal_report)
+        report_dir.mkdir(parents=True, exist_ok=True)
+        base_name = f"decision_{_next_scan_number(report_dir):03d}"
+        for fmt in formats:
+            renderer = REPORT_RENDERERS[fmt]()
+            output_path = report_dir / f"{base_name}.{renderer.extension}"
+            renderer.save(model, output_path)
+            console.print(f"[green]{fmt.upper()} report saved to {output_path}[/green]")
+
+
+@decision_app.command("explain")
+def decision_explain(
+    decision_id: str = typer.Argument(..., help="Decision id, e.g. D-001."),
+    target: str = typer.Option(..., "--target", help="Target whose last 'decision analyze' run to look up."),
+) -> None:
+    """Item 32 - explains exactly why a Decision got its priority/score."""
+    show_banner()
+    decisions = load_decisions(target)
+    if not decisions:
+        console.print(f"[red]No stored decisions for {target!r}. Run 'decision analyze {target}' first.[/red]")
+        raise typer.Exit(code=1)
+    decision = next((item for item in decisions if item.id == decision_id), None)
+    if decision is None:
+        console.print(f"[red]No decision {decision_id!r} found for {target!r}.[/red]")
+        raise typer.Exit(code=1)
+    _print_decision_explanation(decision)
+
+
+@decision_app.command("next")
+def decision_next(
+    target: str = typer.Option(..., "--target", help="Target whose last 'decision analyze' run to look up."),
+    limit: int = typer.Option(5, help="How many recommendations to show."),
+) -> None:
+    """Item 33 - the short, ranked "what to look at next" list."""
+    show_banner()
+    decisions = load_decisions(target)
+    if not decisions:
+        console.print(f"[red]No stored decisions for {target!r}. Run 'decision analyze {target}' first.[/red]")
+        raise typer.Exit(code=1)
+
+    console.print(Panel("Next Recommended Analysis", title="CyberRecon Decision Engine"))
+    for index, line in enumerate(ActionPlanner().next_actions(decisions, limit=limit), start=1):
+        console.print(f"{index}. {line}")
+
+
+workflow_app = typer.Typer(help="Security Workflow & Orchestration Engine (Ders 44).")
+app.add_typer(workflow_app, name="workflow")
+
+WORKFLOW_STEP_ICON = {
+    "COMPLETED": "[green]✓[/green]",
+    "RUNNING": "[yellow]▶[/yellow]",
+    "FAILED": "[red]✗[/red]",
+    "SKIPPED": "[dim]○[/dim]",
+    "CANCELLED": "[dim]✗[/dim]",
+    "NOT_STARTED": "[dim]○[/dim]",
+}
+
+
+def _print_workflow_dashboard(state: WorkflowState) -> None:
+    """Item 14's Terminal Dashboard."""
+    console.print(Panel(f"Target: {state.target}\nWorkflow: {state.workflow_id}", title="CyberRecon Workflow"))
+
+    summary = state.summary()
+    total = summary["total_steps"] or 1
+    percent = round(100 * summary["completed_steps"] / total)
+    console.print(f"\nProgress: {_progress_bar(percent)} {percent}%\n")
+
+    for step_state in state.steps.values():
+        icon = WORKFLOW_STEP_ICON.get(step_state.status, "?")
+        line = f"{icon} {step_state.name}"
+        if step_state.status == "FAILED" and step_state.error:
+            line += f" [red]({step_state.error})[/red]"
+        elif step_state.status == "SKIPPED" and step_state.error:
+            line += f" [dim]({step_state.error})[/dim]"
+        console.print(line)
+
+
+def _print_workflow_summary(state: WorkflowState) -> None:
+    """Item 16's Workflow Summary."""
+    summary = state.summary()
+    console.print("\n[bold]Workflow Summary[/bold]")
+    duration = f"{summary['duration_seconds']:.0f}s" if summary["duration_seconds"] is not None else "-"
+    console.print(f"  Duration: {duration}")
+    console.print(f"  Steps: {summary['total_steps']}")
+    console.print(f"  Completed: {summary['completed_steps']}")
+    console.print(f"  Failed: {summary['failed_steps']}")
+    console.print(f"  Warnings: {summary['warnings']}")
+
+
+def _resolve_workflow_target(manager: WorkflowManager, target: Optional[str]) -> str:
+    if target:
+        return target
+    resolved = manager.latest_target()
+    if resolved is None:
+        console.print("[red]No workflow checkpoints found. Run 'workflow run <target>' first.[/red]")
+        raise typer.Exit(code=1)
+    return resolved
+
+
+def _run_workflow(target: str, configuration: Dict[str, Any], output_format: str, resume: bool) -> None:
+    show_banner()
+    manager = WorkflowManager()
+    try:
+        state, context = manager.run(target, configuration=configuration, resume=resume)
+    except WorkflowValidationError as error:
+        console.print("[red]Workflow validation failed:[/red]")
+        for issue in error.issues:
+            console.print(f"  [{issue.severity}] {issue.check}: {issue.message}")
+        raise typer.Exit(code=1)
+
+    _print_workflow_dashboard(state)
+    _print_workflow_summary(state)
+
+    for fmt, path in context.reports.items():
+        console.print(f"[green]{fmt.upper()} report saved to {path}[/green]")
+
+    if output_format == "json":
+        summary = state.summary()
+        console.print_json(
+            json.dumps(
+                {
+                    "workflow": {
+                        "status": state.status,
+                        "duration": summary["duration_seconds"],
+                        "completed_steps": summary["completed_steps"],
+                        "failed_steps": summary["failed_steps"],
+                        "warnings": summary["warnings"],
+                    }
+                },
+                ensure_ascii=False,
+            )
+        )
+
+    if state.status == "FAILED":
+        raise typer.Exit(code=1)
+    if state.status == "CANCELLED":
+        console.print("[yellow]Workflow cancelled - partial state saved. Use 'workflow resume' to continue.[/yellow]")
+        raise typer.Exit(code=130)
+
+
+@workflow_app.command("run")
+def workflow_run(
+    target: str = typer.Argument(..., help="Target to assess."),
+    ports: str = typer.Option("", help="Comma-separated ports to scan, e.g. 22,80,443."),
+    port_range: str = typer.Option("", help="Port range to scan, e.g. 1-100."),
+    privilege_evidence: Optional[Path] = typer.Option(
+        None, "--privilege-evidence", help="Optional evidence file/directory to also run Privilege Intelligence."
+    ),
+    local_privilege: bool = typer.Option(
+        False, "--local-privilege", help="Also safely read-only analyze this local machine (off by default)."
+    ),
+    offline: bool = typer.Option(
+        True, "--offline/--online", help="Vulnerability correlation stays offline (local CVE cache only) by default."
+    ),
+    report_formats: str = typer.Option("json", "--report-formats", help="Comma-separated: json,html,pdf."),
+    report_dir: Path = typer.Option(Path("reports"), help="Directory to save the generated report(s)."),
+    output_format: str = typer.Option("table", "--format", help="table or json."),
+) -> None:
+    """Ders 44's Workflow Engine - runs Recon -> Asset Discovery -> Technology
+    Detection -> Web Enumeration -> Secret Intelligence -> Vulnerability Correlation ->
+    Privilege Intelligence -> Decision Engine -> Report Generation as one orchestrated
+    pipeline. Only ever runs safe analysis steps: no exploitation, no privilege
+    escalation, no changes to the target."""
+    configuration = {
+        "ports": ports,
+        "port_range": port_range,
+        "privilege_evidence": str(privilege_evidence) if privilege_evidence else None,
+        "local_privilege": local_privilege,
+        "offline": offline,
+        "report_formats": [item.strip() for item in report_formats.split(",") if item.strip()],
+        "report_dir": str(report_dir),
+    }
+    _run_workflow(target, configuration, output_format, resume=False)
+
+
+@workflow_app.command("resume")
+def workflow_resume(
+    target: Optional[str] = typer.Argument(None, help="Target to resume (defaults to the most recently run one)."),
+    output_format: str = typer.Option("table", "--format", help="table or json."),
+) -> None:
+    """Item 8 - resumes the last checkpointed run for this target. Recon is skipped
+    (its already-collected scan result is reused) if it had already completed; every
+    other step re-runs from the checkpointed data."""
+    show_banner()
+    manager = WorkflowManager()
+    resolved_target = _resolve_workflow_target(manager, target)
+    _run_workflow(resolved_target, {}, output_format, resume=True)
+
+
+@workflow_app.command("status")
+def workflow_status(
+    target: Optional[str] = typer.Argument(None, help="Target to inspect (defaults to the most recently run one)."),
+    output_format: str = typer.Option("table", "--format", help="table or json."),
+) -> None:
+    """Item 13/14 - shows the last checkpointed run's dashboard without running
+    anything."""
+    show_banner()
+    manager = WorkflowManager()
+    resolved_target = _resolve_workflow_target(manager, target)
+    state = manager.status(resolved_target)
+    if state is None:
+        console.print(f"[red]No workflow checkpoint found for {resolved_target!r}.[/red]")
+        raise typer.Exit(code=1)
+
+    _print_workflow_dashboard(state)
+    _print_workflow_summary(state)
+    if output_format == "json":
+        console.print_json(json.dumps({"workflow": state.to_dict()}, ensure_ascii=False))
+
+
+@workflow_app.command("cancel")
+def workflow_cancel(
+    target: Optional[str] = typer.Argument(None, help="Target to cancel (defaults to the most recently run one)."),
+) -> None:
+    """Item 12/13 - requests cancellation of an in-flight `workflow run`, in this
+    process or another one, via a checkpoint-directory sentinel file a running engine
+    polls between steps."""
+    show_banner()
+    manager = WorkflowManager()
+    resolved_target = _resolve_workflow_target(manager, target)
+    if manager.request_cancel(resolved_target):
+        console.print(f"[yellow]Cancellation requested for {resolved_target!r}.[/yellow]")
+    else:
+        console.print(f"[red]No workflow checkpoint found for {resolved_target!r}; nothing to cancel.[/red]")
+        raise typer.Exit(code=1)
 
 
 @app.command()

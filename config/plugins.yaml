@@ -3,7 +3,22 @@
 # PluginManager._plugin_slug). A plain `true`/`false` is shorthand for {enabled: ...};
 # a mapping lets a plugin carry its own extra settings (e.g. `timeout`) alongside
 # `enabled`.
+#
+# Ders 45 item 14's global settings live as siblings of the per-plugin entries below -
+# `PluginManager._config_entry()` only ever looks a plugin up by its own slug, so
+# `enabled`/`auto_load`/`plugin_directory`/`timeout` never collide with a real plugin
+# name. `enabled` here gates whether core/workflow/workflow_manager.WorkflowManager
+# bothers loading a PluginManager at all (mirrors AppConfig.plugins.enabled, which gates
+# the same thing for a plain scan); `auto_load`/`plugin_directory` document intent for a
+# future hot-reload/custom-directory feature (PluginManager.plugin_dir already accepts
+# an override, just not from this file yet); `timeout` is item 10's per-run default (a
+# plugin can override it with its own `timeout:` key, same as `http` below already does).
 plugins:
+  enabled: true
+  auto_load: true
+  plugin_directory: plugins/
+  timeout: 30
+
   dns:
     enabled: true
 

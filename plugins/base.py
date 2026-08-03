@@ -78,6 +78,23 @@ class Plugin(ABC):
     def on_after_report(self, *args: Any, **kwargs: Any) -> None:
         pass
 
+    # Ders 45 item 6 - hooks into the two newer engines (Ders 43's DecisionEngine, Ders
+    # 44's WorkflowEngine) that predate the plugin system's own event vocabulary. Wired
+    # by core/workflow/workflow_manager.WorkflowManager and workflow_executor.py, the
+    # same "call it if a plugin defines it, isolate errors, no-op by default" contract
+    # as the scan-lifecycle hooks above.
+    def on_workflow_started(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def on_workflow_finished(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def on_decision_created(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def on_report_created(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
 
 class DNSPlugin(Plugin):
     """Ders 35 item 3's category base class - plugins that work with DNS-related data."""

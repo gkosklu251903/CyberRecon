@@ -111,6 +111,28 @@ class Secret:
             "metadata": dict(self.metadata),
         }
 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Secret":
+        """The inverse of `to_dict()` - core/secrets/secret_engine.SecretIntelligenceEngine
+        hands callers a plain dict (item 27's shape), so anything downstream that needs
+        the typed dataclass back (Ders 43's Decision Engine 2.0) can round-trip through
+        this rather than re-deriving field defaults itself."""
+        return cls(
+            id=data["id"],
+            type=data["type"],
+            source=data.get("source", ""),
+            location=data.get("location", ""),
+            fingerprint=data.get("fingerprint", ""),
+            confidence=data.get("confidence", 0.0),
+            confidence_label=data.get("confidence_label", CONFIDENCE_LOW),
+            severity=data.get("severity", "LOW"),
+            masked_value=data.get("masked_value", ""),
+            status=data.get("status", STATUS_POTENTIAL),
+            risk_score=data.get("risk_score", 0),
+            risk_level=data.get("risk_level", "LOW"),
+            metadata=dict(data.get("metadata", {})),
+        )
+
 
 @dataclass
 class Credential:

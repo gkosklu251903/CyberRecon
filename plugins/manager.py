@@ -8,6 +8,7 @@ from core.logger import error, info, warning
 from plugins.base import Plugin
 from plugins.config import PluginConfig
 from plugins.context import PluginContext
+from plugins.executor import DEFAULT_TIMEOUT_SECONDS, PluginTimeoutError, run_with_timeout
 from plugins.lifecycle import COMPLETED, DISABLED, ENABLED, FAILED, REGISTERED, RUNNING, VALIDATED
 from plugins.loader import PluginLoader
 from plugins.manifest import load_manifest_for
@@ -156,7 +157,7 @@ class PluginManager:
                 continue
 
             try:
-                output = plugin.run(plugin_context)
+                output = run_with_timeout(lambda: plugin.run(plugin_context), self._timeout_for(plugin))
                 plugin.status = COMPLETED
                 findings, data = self._extract_findings_and_data(output)
                 results.append(
@@ -167,6 +168,17 @@ class PluginManager:
                         output=str(output),
                         findings=findings,
                         data=data,
+                    ).to_dict()
+                )
+            except PluginTimeoutError as exc:
+                # Ders 45 item 10 - the plugin's worker thread is simply abandoned (daemon
+                # cleanup on interpreter exit); Python cannot force-kill a running thread,
+                # but the scan/workflow itself is never blocked past the timeout.
+                plugin.status = FAILED
+                error(f"Plugin Timeout: {plugin.name} -> {exc}")
+                results.append(
+                    PluginResult(
+                        plugin=plugin.name, status="error", target=target, output=str(exc), error=str(exc)
                     ).to_dict()
                 )
             except Exception as exc:  # pragma: no cover - defensive path
@@ -275,6 +287,17 @@ class PluginManager:
         `timeout`), beyond the plain `enabled` flag every plugin already has."""
         entry = self._config_entry(plugin)
         return dict(entry) if isinstance(entry, dict) else {}
+
+    def _timeout_for(self, plugin: Plugin) -> Optional[float]:
+        """Ders 45 item 10/14 - a per-plugin `timeout` in its own config/plugins.yaml
+        entry overrides the global default; `timeout_enabled: false` at the top level
+        turns enforcement off entirely (e.g. for local debugging)."""
+        if self.config.get("timeout_enabled", True) is False:
+            return None
+        entry = self._config_entry(plugin)
+        if isinstance(entry, dict) and "timeout" in entry:
+            return entry["timeout"]
+        return self.config.get("timeout", DEFAULT_TIMEOUT_SECONDS)
 
     def _plugin_slug(self, plugin: Plugin) -> str:
         return plugin.name.lower().replace(" ", "_")

@@ -1,0 +1,79 @@
+# Decision Engine 2.0 (Ders 43).
+#
+# core/decision/ turns everything the other engines already found (Ders 38 attack
+# surface, Ders 39 CVE correlation, Ders 40 secrets, Ders 41 evidence/CTF progress,
+# Ders 42 privilege indicators) into a small set of prioritized, explainable
+# recommendations - never an instruction to exploit anything (item 20's boundary).
+# Same convention every prior ders' YAML already uses: everything below is a threshold
+# or weight so behavior changes without touching Python, and a missing file/key degrades
+# gracefully rather than raising.
+
+enabled: true
+
+# Item 7/8 - Decision Score = weighted sum of four 0-100 dimensions, banded into a
+# priority label. Weights are expected to sum to 100 (as fractions of 1.0 below).
+scoring:
+  weights: {risk: 0.40, exposure: 0.20, confidence: 0.20, criticality: 0.20}
+  # Fallback dimension values used when an asset-group has no matching SurfaceAsset
+  # (e.g. a global/target-level decision not tied to one enumerated asset).
+  default_exposure: 50
+  default_criticality: 30
+
+# Item 8's priority mapping - highest `min` that the score clears wins.
+thresholds:
+  - {min: 90, priority: "CRITICAL"}
+  - {min: 75, priority: "HIGH"}
+  - {min: 50, priority: "MEDIUM"}
+  - {min: 25, priority: "LOW"}
+  - {min: 0, priority: "INFO"}
+
+# Item 14 - toggle individual rule modules without touching Python.
+rules:
+  exposure: true
+  vulnerability: true
+  secrets: true
+  privilege: true
+  asset: true
+  correlation: true
+
+# Item 9/10 - the correlation engine's signature behaviour: independently HIGH/HIGH/
+# MEDIUM findings on the *same* asset can together justify a CRITICAL decision. The
+# bonus is added to the group's risk dimension once per additional distinct finding
+# category found on that asset (vulnerability/secret/privilege/credential), capped so a
+# single asset can't blow through 100 on correlation alone.
+correlation:
+  enabled: true
+  bonus_per_extra_category: 15
+  max_bonus: 30
+  minimum_categories_for_bonus: 2
+
+# Item 19 - asset criticality is a numeric 0-100 score coming from Ders 38's
+# CriticalityAnalyzer; these bands are only used to make explanations/CLI output
+# readable (e.g. "High asset criticality"), never to change the score itself.
+asset_criticality_bands:
+  - {min: 80, label: "CRITICAL"}
+  - {min: 60, label: "HIGH"}
+  - {min: 35, label: "MEDIUM"}
+  - {min: 0, label: "LOW"}
+
+exposure_bands:
+  - {min: 70, label: "PUBLIC"}
+  - {min: 40, label: "EXTERNAL"}
+  - {min: 0, label: "INTERNAL"}
+
+# Item 6's evidence-driven recon/enumeration decisions - generated only for asset groups
+# that have no vulnerability/secret/privilege finding yet, so the engine still has
+# something useful to recommend early in an engagement (item 28's CTF progress tie-in).
+recon:
+  enabled: true
+  web_ports: [80, 443, 8080, 8443]
+  ssh_ports: [22]
+
+mitre:
+  enabled: true
+
+explainability:
+  enabled: true
+
+evidence:
+  persist: true

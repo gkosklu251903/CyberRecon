@@ -1,0 +1,76 @@
+# Security Workflow & Orchestration Engine (Ders 44).
+#
+# core/workflow/ ties every prior ders' engine into one `python main.py workflow run
+# <target>` pipeline. Same resilience convention every prior ders' YAML already uses:
+# everything below is a threshold/toggle so behavior changes without touching Python,
+# and a missing file/key degrades to the Python defaults in core/workflow/*.py rather
+# than raising. Safety boundary (repeated from every engine this workflow orchestrates):
+# it only runs safe, read-only analysis steps - never an exploit, privilege escalation,
+# or anything that changes state on the target.
+
+workflow:
+  enabled: true
+
+  # Item 6 - independent steps (no dependency relationship between them) run inside a
+  # thread pool instead of one after another.
+  parallel_execution: true
+  max_workers: 4
+
+  # Item 8 - persists a checkpoint after every step transition so an interrupted run
+  # (crash, CTRL+C, `workflow cancel`) can `workflow resume` instead of starting over.
+  checkpoint: true
+
+  logging: true
+
+  # Item 7 - only applied to steps whose own definition marks them `retryable` (see
+  # `steps` below / core/workflow/workflow_scheduler.DEFAULT_STEP_DEFINITIONS) - i.e.
+  # safe, idempotent, read-only analyses, never anything state-changing.
+  retry:
+    enabled: true
+    attempts: 3
+    delay_seconds: 2
+
+  # Item 11 - per-step time budget, keyed by each step's `timeout_key`. A step with no
+  # entry here falls back to `default_seconds`.
+  timeout:
+    enabled: true
+    default_seconds: 300
+    steps:
+      recon: 120
+      asset_discovery: 60
+      technology: 30
+      web: 300
+      secrets: 60
+      vulnerability: 120
+      privilege: 60
+      decision: 30
+      report: 30
+
+  validation:
+    min_python: [3, 9]
+    config_files:
+      - config/workflow.yaml
+      - config/scan.yaml
+      - config/vulnerability.yaml
+      - config/secrets.yaml
+      - config/privilege.yaml
+      - config/decision.yaml
+    dependencies: [yaml, typer, rich, jinja2, reportlab]
+
+  report:
+    auto_generate: true
+    formats: [json]
+
+  # Item 4's step list - uncomment and edit to reorder/rename/retarget dependencies
+  # without touching core/workflow/workflow_scheduler.py. Left commented so the Python
+  # defaults (which match this exact shape) stay in effect until a user opts in.
+  # steps:
+  #   - {id: recon, name: Recon, requires: []}
+  #   - {id: asset_discovery, name: Asset Discovery, requires: [recon]}
+  #   - {id: technology_detection, name: Technology Detection, requires: [asset_discovery]}
+  #   - {id: web_enumeration, name: Web Enumeration, requires: [asset_discovery]}
+  #   - {id: secret_intelligence, name: Secret Intelligence, requires: [asset_discovery]}
+  #   - {id: vulnerability_correlation, name: Vulnerability Correlation, requires: [asset_discovery]}
+  #   - {id: privilege_intelligence, name: Privilege Intelligence, requires: [], retryable: false}
+  #   - {id: decision_engine, name: Decision Engine, requires: [secret_intelligence, vulnerability_correlation, privilege_intelligence]}
+  #   - {id: report_generation, name: Report Generation, requires: [decision_engine]}

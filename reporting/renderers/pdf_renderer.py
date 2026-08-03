@@ -58,6 +58,7 @@ class PDFRenderer(BaseRenderer):
         self._attack_surface(story, styles, payload)
         self._ctf_progress(story, styles, payload)
         self._privilege_escalation(story, styles, payload)
+        self._decisions(story, styles, payload)
         self._findings(story, styles, payload)
         self._mitre_mapping(story, styles, payload)
         self._owasp_mapping(story, styles, payload)
@@ -255,6 +256,46 @@ class PDFRenderer(BaseRenderer):
             Paragraph(
                 "Every indicator above is a POTENTIAL configuration/permission finding, not a confirmed "
                 "privilege escalation - CyberRecon reports what it observed, it does not run or confirm an exploit.",
+                styles["Normal"],
+            )
+        )
+        story.append(PageBreak())
+
+    def _decisions(self, story, styles, payload) -> None:
+        """Ders 43 items 31/32's "Decision Engine 2.0" section - the ranked, scored
+        Decision list plus each one's top explanation. Skipped entirely unless the caller
+        populated `report["decisions"]` (e.g. `decision analyze --report`)."""
+        decisions = (payload.get("decisions") or {}).get("items") or []
+        if not decisions:
+            return
+
+        story.append(Paragraph("Decision Engine 2.0 - Top Priorities", styles["Heading1"]))
+        rows = [["Priority", "ID", "Score", "Category", "Title"]] + [
+            [
+                decision.get("priority", "-"),
+                decision.get("id", "-"),
+                str(decision.get("score", "-")),
+                decision.get("category", "-"),
+                decision.get("title", "-"),
+            ]
+            for decision in decisions[:15]
+        ]
+        table = Table(rows, colWidths=[60, 45, 45, 90, 260])
+        table.setStyle(TABLE_STYLE)
+        story.append(table)
+
+        story.append(Spacer(1, 8))
+        story.append(Paragraph("Why (top decision)", styles["Heading2"]))
+        top = decisions[0]
+        story.append(Paragraph(top.get("reason", "-"), styles["Normal"]))
+        story.append(Spacer(1, 4))
+        story.append(Paragraph(f"Recommended: {top.get('next_action_detail', '-')}", styles["Normal"]))
+
+        story.append(Spacer(1, 8))
+        story.append(
+            Paragraph(
+                "Every recommendation above is a safe analysis step - CyberRecon never exploits "
+                "anything it decides to prioritize.",
                 styles["Normal"],
             )
         )

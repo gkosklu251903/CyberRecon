@@ -241,6 +241,39 @@
   </div>
   {% endif %}
 
+  {% if report.decisions and report.decisions['items'] %}
+  {% set decision_items = report.decisions['items'] %}
+  <div class="section">
+    <h2>Decision Engine 2.0 - Top Priorities</h2>
+    <table>
+      <tr><th>Priority</th><th>ID</th><th>Score</th><th>Category</th><th>Title</th><th>Next Action</th></tr>
+      {% for decision in decision_items %}
+        <tr>
+          <td><span class="badge" style="background: {{ decision.priority | severity_color }}">{{ decision.priority }}</span></td>
+          <td>{{ decision.id }}</td>
+          <td>{{ decision.score }}</td>
+          <td>{{ decision.category }}</td>
+          <td>{{ decision.title }}</td>
+          <td>{{ decision.next_action }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+    {% if decision_items[0] %}
+      <h3>Why? ({{ decision_items[0].id }})</h3>
+      <ul>
+        {% for reason in decision_items[0].reasons %}
+          <li>{{ "%+d" | format(reason.contribution) }} {{ reason.description }}</li>
+        {% endfor %}
+      </ul>
+      <p class="narrative">Recommended: {{ decision_items[0].next_action_detail }}</p>
+    {% endif %}
+    <p class="narrative">
+      Every recommendation above is a safe analysis step - CyberRecon never exploits anything
+      it decides to prioritize.
+    </p>
+  </div>
+  {% endif %}
+
   <div class="section">
     <h2>Historical Analysis</h2>
     {% if report.historical_analysis.available %}
