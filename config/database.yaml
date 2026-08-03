@@ -1,0 +1,36 @@
+# Database & Persistence Layer (Ders 49).
+#
+# database/session.py resolves which of the two sections below to use via the
+# `CYBERRECON_ENV` environment variable ("production" -> `database`, anything else,
+# including unset -> `development`) - same resilience convention every prior ders' YAML
+# already uses: a missing file/key degrades to the Python defaults in
+# database/session.py rather than raising, so a fresh checkout works out of the box
+# against SQLite with zero setup, the same way dashboard/store.py already did before
+# this ders.
+#
+# SECURITY: `password: change_me` below is a development-only placeholder, the same
+# convention config/api.yaml's seed users already use - override it (and every other
+# `database.*` field) via the CYBERRECON_DATABASE_URL environment variable in any real
+# deployment rather than editing this file with real credentials.
+
+# Production/staging - PostgreSQL. Only consulted when CYBERRECON_ENV=production.
+database:
+  driver: postgresql
+  host: localhost
+  port: 5432
+  name: cyberrecon
+  user: cyberrecon
+  password: change_me
+  pool_size: 5
+  max_overflow: 10
+
+# Local development & the test suite - SQLite, zero setup. `path` is relative to the
+# repository root; kept inside data/ so it rides along with that directory's existing
+# runtime-generated-content convention (see data/history/ in .gitignore).
+development:
+  driver: sqlite
+  path: data/cyberrecon.db
+
+# Item 14's seed step is safe to re-run (create-or-update, never duplicates).
+seed:
+  admin_username: admin

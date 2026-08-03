@@ -1,0 +1,21 @@
+16:30 Workflow Started (WF-20260803133034, target: https://example.com)
+16:30 Recon Started
+16:30 Privilege Intelligence Started
+16:30 Privilege Intelligence Skipped: Opt-in only (--privilege-evidence/--local-privilege not set).
+16:32 Recon Retrying (attempt 2)
+16:32 Recon Completed
+16:32 Asset Discovery Started
+16:32 Asset Discovery Completed
+16:32 Web Enumeration Started
+16:32 Secret Intelligence Started
+16:32 Vulnerability Correlation Started
+16:32 Technology Detection Started
+16:32 Web Enumeration Completed
+16:32 Secret Intelligence Completed
+16:32 Vulnerability Correlation Completed
+16:32 Technology Detection Completed
+16:32 Decision Engine Started
+16:32 Decision Engine Completed
+16:32 Report Generation Started
+16:32 Report Generation Completed
+16:32 Workflow Completed

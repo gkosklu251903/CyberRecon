@@ -23,6 +23,10 @@ data/history/
 # Ders 39: local CVE lookup cache (runtime-generated, per-machine).
 cache/vulnerabilities.json
 
+# Ders 49: local SQLite dev/test database (runtime-generated, per-machine) -
+# config/database.yaml's `development.path`.
+data/cyberrecon.db
+
 .vscode/
 .idea/
 *.swp

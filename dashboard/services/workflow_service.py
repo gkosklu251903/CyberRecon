@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from core.workflow.workflow_manager import WorkflowManager, WorkflowValidationError
+from database.services import workflow_service as db_workflow_service
 
 
 def _manager() -> WorkflowManager:
@@ -50,9 +51,34 @@ def start_resume(target: str) -> Dict[str, Any]:
     return {"target": target, "status": "resuming"}
 
 
+def _persist_history(state: Dict[str, Any]) -> None:
+    """Ders 49 item 9 - upserts a persistent database/models/workflow.py row from the
+    live on-disk checkpoint every time status is read, so the run's history survives
+    past whenever core/workflow's own checkpoint file (data/workflow/checkpoints/) is
+    eventually cleaned up. `progress` isn't a field WorkflowState.to_dict() carries
+    directly - derived here the same way item 16's Workflow summary already counts
+    completed/skipped steps as "done"."""
+    steps = state.get("steps", {})
+    total = len(steps)
+    done = sum(1 for step in steps.values() if step.get("status") in ("COMPLETED", "SKIPPED"))
+    progress = (done / total * 100) if total else 0.0
+    db_workflow_service.upsert_from_state(
+        state["workflow_id"],
+        state["target"],
+        state["status"],
+        progress,
+        started_at=state.get("started_at"),
+        finished_at=state.get("finished_at"),
+    )
+
+
 def get_status(target: str) -> Optional[Dict[str, Any]]:
     state = _manager().status(target)
-    return state.to_dict() if state is not None else None
+    if state is None:
+        return None
+    state_dict = state.to_dict()
+    _persist_history(state_dict)
+    return state_dict
 
 
 def cancel(target: str) -> bool:

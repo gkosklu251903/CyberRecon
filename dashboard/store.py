@@ -1,11 +1,22 @@
+"""Ders 47's dashboard store - as of Ders 49, only settings (a handful of dashboard
+preferences) and in-memory scan progress still live in this module's own small SQLite
+file (output/dashboard.db). Every `scans` row now lives in database/models/scan.py's
+table (config/database.yaml, SQLite in dev/test / PostgreSQL in prod) behind
+database/services/scan_service.py - this module's create_scan/update_scan/
+mark_*/get_scan/list_scans/delete_scan/stats functions are thin delegating wrappers
+kept at their exact pre-Ders-49 signatures and return shapes so every caller
+(dashboard/services/scan_service.py, dashboard/routers/*.py) needed zero changes. See
+[[project_ders_lessons]] for why this is a real swap, not a stub.
+"""
 from __future__ import annotations
 
 import json
 import sqlite3
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from database.services import scan_service as db_scan_service
 
 # Kept inside output/ so it rides along with the existing .gitignore entry for that
 # directory - no new ignore rule needed.
@@ -45,10 +56,6 @@ _progress: Dict[str, Dict[str, Any]] = {}
 _progress_lock = threading.Lock()
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 def _connect() -> sqlite3.Connection:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=10)
@@ -65,23 +72,16 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
 
 
 def init_db() -> None:
+    # Item 15's "FastAPI artık verileri RAM yerine veritabanından okuyacak" - the
+    # `scans` table (plus targets/reports/evidence/workflows/plugins/users) lives in
+    # database/models/ now; a real deployment's schema comes from Alembic
+    # (database/migrations/), this create_all() call is only the dev/test convenience
+    # path, same as database.session.init_db()'s own docstring already explains.
+    from database.session import init_db as init_persistence_db
+
+    init_persistence_db()
+
     with _connect() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS scans (
-                id TEXT PRIMARY KEY,
-                target TEXT NOT NULL,
-                status TEXT NOT NULL,
-                risk_level TEXT,
-                total_risk_score INTEGER,
-                created_at TEXT NOT NULL,
-                completed_at TEXT,
-                error TEXT,
-                report_json_path TEXT,
-                report_html_path TEXT,
-                report_pdf_path TEXT,
-                summary_json TEXT
-            )
-            """)
         conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
 
 
@@ -105,23 +105,14 @@ def save_settings(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def create_scan(scan_id: str, target: str) -> None:
-    with _connect() as conn:
-        conn.execute(
-            "INSERT INTO scans (id, target, status, created_at) VALUES (?, ?, ?, ?)",
-            (scan_id, target, STATUS_QUEUED, _now()),
-        )
+    db_scan_service.create_scan(scan_id, target)
     set_progress(scan_id, "queued", 0)
 
 
 def update_scan(scan_id: str, **fields: Any) -> None:
     if not fields:
         return
-    if "summary" in fields:
-        fields["summary_json"] = json.dumps(fields.pop("summary"))
-    columns = ", ".join(f"{key} = ?" for key in fields)
-    values = list(fields.values()) + [scan_id]
-    with _connect() as conn:
-        conn.execute(f"UPDATE scans SET {columns} WHERE id = ?", values)
+    db_scan_service.update_scan(scan_id, **fields)
 
 
 def mark_completed(
@@ -134,10 +125,8 @@ def mark_completed(
     report_html_path: str,
     report_pdf_path: str,
 ) -> None:
-    update_scan(
+    db_scan_service.mark_completed(
         scan_id,
-        status=STATUS_COMPLETED,
-        completed_at=_now(),
         risk_level=risk_level,
         total_risk_score=total_risk_score,
         summary=summary,
@@ -149,71 +138,37 @@ def mark_completed(
 
 
 def mark_failed(scan_id: str, error: str) -> None:
-    update_scan(scan_id, status=STATUS_FAILED, completed_at=_now(), error=error)
+    db_scan_service.mark_failed(scan_id, error)
     set_progress(scan_id, "failed", 100)
 
 
 def mark_cancelled(scan_id: str) -> bool:
-    scan = get_scan(scan_id)
-    if not scan or scan["status"] not in ACTIVE_STATUSES:
-        return False
     # Best-effort only: the underlying scan thread has no cancellation hook and will run
     # to completion in the background. This just stops the dashboard from waiting on it
     # / showing it as active - see the note in routes.py's DELETE handler.
-    update_scan(scan_id, status=STATUS_CANCELLED, completed_at=_now())
-    set_progress(scan_id, "cancelled", 100)
-    return True
+    cancelled = db_scan_service.mark_cancelled(scan_id)
+    if cancelled:
+        set_progress(scan_id, "cancelled", 100)
+    return cancelled
 
 
 def get_scan(scan_id: str) -> Optional[Dict[str, Any]]:
-    with _connect() as conn:
-        row = conn.execute("SELECT * FROM scans WHERE id = ?", (scan_id,)).fetchone()
-    return _row_to_dict(row) if row else None
+    return db_scan_service.get_scan(scan_id)
 
 
 def list_scans(query: Optional[str] = None, limit: int = 500) -> List[Dict[str, Any]]:
-    sql = "SELECT * FROM scans"
-    params: List[Any] = []
-    if query:
-        sql += " WHERE target LIKE ? OR summary_json LIKE ? OR risk_level LIKE ?"
-        like = f"%{query}%"
-        params.extend([like, like, like])
-    sql += " ORDER BY created_at DESC LIMIT ?"
-    params.append(limit)
-    with _connect() as conn:
-        rows = conn.execute(sql, params).fetchall()
-    return [_row_to_dict(row) for row in rows]
+    return db_scan_service.list_scans(query=query, limit=limit)
 
 
 def delete_scan(scan_id: str) -> bool:
-    with _connect() as conn:
-        cursor = conn.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
+    deleted = db_scan_service.delete_scan(scan_id)
     with _progress_lock:
         _progress.pop(scan_id, None)
-    return cursor.rowcount > 0
+    return deleted
 
 
 def stats() -> Dict[str, Any]:
-    scans = list_scans(limit=100000)
-    severity_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
-    for scan in scans:
-        level = scan.get("risk_level")
-        if level in severity_counts:
-            severity_counts[level] += 1
-    latest = scans[0] if scans else None
-    return {
-        "targets_scanned": len(scans),
-        "severity_counts": severity_counts,
-        "latest_scan": latest,
-        "active_count": sum(1 for s in scans if s["status"] in ACTIVE_STATUSES),
-    }
-
-
-def _row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
-    data = dict(row)
-    raw_summary = data.pop("summary_json", None)
-    data["summary"] = json.loads(raw_summary) if raw_summary else {}
-    return data
+    return db_scan_service.stats()
 
 
 def set_progress(scan_id: str, stage: str, percent: Optional[int] = None) -> None:

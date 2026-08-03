@@ -14,6 +14,7 @@ from core.config_loader import load_config
 from core.history.history_manager import HistoryManager
 from core.posture.posture_aggregator import PostureAggregator
 from dashboard import store
+from database.services import evidence_service, report_service
 from models.target import Target
 from reporting import build_report, save_html_report, save_json_report, save_pdf_report
 from scanners.scanner import Scanner
@@ -104,6 +105,18 @@ async def run_scan_job(
         report_html_path=str(html_path),
         report_pdf_path=str(pdf_path),
     )
+
+    # Ders 49 item 16's "Rapor geçmişi" / Evidence persistence - one Report row per
+    # format, and every core/ctf/evidence_manager.EvidenceManager item this scan already
+    # built (report_payload["ctf"]["evidence"]) as real, queryable Evidence rows instead
+    # of only ever living inside report.json (see database/models/evidence.py).
+    report_service.record_report(scan_id, "json", str(json_path))
+    report_service.record_report(scan_id, "html", str(html_path))
+    report_service.record_report(scan_id, "pdf", str(pdf_path))
+
+    evidence_items = report_payload.get("ctf", {}).get("evidence", [])
+    if evidence_items:
+        evidence_service.record_evidence(scan_id, evidence_items)
 
 
 def create_scan(

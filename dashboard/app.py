@@ -22,7 +22,19 @@ from dashboard import store
 from dashboard.config import load_api_config
 from dashboard.exceptions import register_exception_handlers
 from dashboard.middleware import RequestContextMiddleware
-from dashboard.routers import auth, cluster, health, legacy, pages, plugins, reports, scan, system, workflow
+from dashboard.routers import (
+    auth,
+    cluster,
+    evidence,
+    health,
+    legacy,
+    pages,
+    plugins,
+    reports,
+    scan,
+    system,
+    workflow,
+)
 from dashboard.routers.health import API_VERSION
 from dashboard.services import cluster_service
 
@@ -64,6 +76,7 @@ app.include_router(scan.router)
 app.include_router(legacy.router)
 app.include_router(workflow.router)
 app.include_router(reports.router)
+app.include_router(evidence.router)
 app.include_router(plugins.router)
 app.include_router(cluster.router)
 app.include_router(system.router)
